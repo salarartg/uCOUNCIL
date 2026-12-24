@@ -1,0 +1,10 @@
+name = "ucouncil-api-local"
+main = "src/index.ts"
+compatibility_date = "2025-01-15"
+workers_dev = true
+
+[vars]
+APP_ENV = "local"
+
+# Do not bind production or shared Supabase resources here.
+# Configure isolated staging only after SAL-2 approval and completion.
