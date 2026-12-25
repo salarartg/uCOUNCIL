@@ -26,3 +26,15 @@ This change applies only to the existing Cloudflare Pages Preview artifact and t
 - `worker.js` is included as the Staging deployment source. It reads the Supabase URL and publishable key only from Worker bindings; no credentials are embedded in the source.
 - No model inference was executed during this correction. Chat streaming, persistence across consecutive turns, and attachment UI flows remain unverified until the free Workers AI quota and budget exposure are checked and a controlled inference test is explicitly run.
 - Deployment scope: `council-inference-preview` and the Staging Pages Preview only. Production Pages, Worker, and Supabase remain unchanged.
+
+
+## UI acceptance follow-up — 2026-12-26
+- The deployed Staging Preview now labels the empty model selection explicitly in Persian and English: Worker default; no Model Registry entry required. The selected value remains the empty string, preserving Worker-side default selection without introducing a synthetic model key.
+- Browser-based Staging test passed for anonymous guest sign-in followed by initial Workspace creation through the UI.
+- The New Project modal was also exercised in the live UI. Both created workspaces were read back from Staging and contain 7 council members (1 Director + 6 specialists), 7 specialties, 6 specialty links, 1 run profile, and 0 model rows.
+- Test workspaces retained as isolated Staging QA fixtures: `8af9fe09-4ea8-4e52-a789-2f179f9b35e5` (initial Workspace flow) and `750a9ce3-ce5e-4d53-bd4d-192590f7895b` (New Project modal flow). Their session count is 0.
+- The attachment UI acceptance test selected a small text file, uploaded it to the private `council-attachments` bucket, and generated a signed URL through the UI attachment link. The browser intercepted the subsequent Preview Worker `/chat-turn-stream` request and returned a local test-only 503 before the Worker received it; therefore no inference was invoked.
+- The test conversation was deleted through the UI. Read-back confirms 0 session rows, 0 session snapshots, 0 objects for that test session, and 0 total objects in the Staging attachment bucket.
+- Staging now has 5 anonymous users in total. No credentials, access tokens, or signed URLs were recorded.
+- Browser assertions confirmed the empty model default label in both Persian and English and saved `model_key=""` in local preferences.
+- Updated Pages Preview deployment: `fdac5ed8-9b4f-4ed0-8f32-a848ad309ce9`, successful, with alias `staging.council-app-4c5.pages.dev`. Commit: `6901a325f75719d35ac9efcdf61d3f55ec7c75e9`.
