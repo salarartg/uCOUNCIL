@@ -32,9 +32,81 @@ async function run(request,env,a,b){if(typeof b.session_id!=="string")return out
    const critiques=[...critique.values()].filter(x=>x.ok),cd=critiques.map(x=>x.member.display_name+": "+x.content).join("\n\n").slice(0,12000);
    if(critiques.length){current="revision";revision=await stageRun(env,t,s,first.map(x=>x.member),"revision","debate",m=>{const own=first.find(x=>x.member.member_key===m.member_key);return "Original position:\n"+own.content+"\n\nCouncil critiques:\n"+cd+"\n\nRevise where warranted; state what changed and why, preserving unresolved disagreement and uncertainty.";},340,usage);}
   }
-  const finalMembers=first.map(x=>({member:x.member,content:revision.get(x.member.member_key)?.ok?revision.get(x.member.member_key).content:x.content})),failedIndependent=selected.filter(m=>!firstMap.get(m.member_key)?.ok).map(m=>({name:m.display_name,key:m.member_key,error:firstMap.get(m.member_key)?.error})),failedCritique=first.filter(x=>rounds>0&&first.length>1&&!critique.get(x.member.member_key)?.
-[... 11752 bytes omitted ...]
- roles into every answer. The Director integrates useful perspectives, preserves meaningful disagreement, and answers the latest user message directly.",
+  const finalMembers=first.map(x=>({member:x.member,content:revision.get(x.member.member_key)?.ok?revision.get(x.member.member_key).content:x.content})),failedIndependent=selected.filter(m=>!firstMap.get(m.member_key)?.ok).map(m=>({name:m.display_name,key:m.member_key,error:firstMap.get(m.member_key)?.error})),failedCritique=first.filter(x=>rounds>0&&first.length>1&&!critique.get(x.member.member_key)?.ok).map(x=>({name:x.member.display_name,error:critique.get(x.member.member_key)?.error})),failedRevision=first.filter(x=>rounds>0&&first.length>1&&!revision.get(x.member.member_key)?.ok).map(x=>({name:x.member.display_name,error:revision.get(x.member.member_key)?.error}));
+  current="director_synthesis";const reports=await rows(env,t,"final_reports","session_id=eq."+s.id+"&select=id,version,report_markdown,report_data,finish_reason&order=version.desc&limit=1");let report=reports[0];
+  if(!report||report.finish_reason==="length"){const digest=finalMembers.map(x=>x.member.display_name+" ("+x.member.member_type+")\n"+x.content).join("\n\n---\n\n").slice(0,20000),incomplete={independent:failedIndependent,critique:failedCritique,revision:failedRevision};
+   const d=await infer(env,"You are the COUNCIL Director. Synthesize arguments and evidence, not votes. Preserve minority positions. Separate supported facts, assumptions, inference and interpretation. Never fabricate citations or external research.","Question: "+s.research_question+"\n\nSpecialist analyses:\n"+digest+"\n\nUnavailable stages: "+JSON.stringify(incomplete)+"\n\nDeliver a complete structured report: executive conclusion, specialist findings, agreement, disagreement, evidence quality, limitations, unavailable roles/stages, unresolved questions, recommendations only when justified, and calibrated confidence. Explicitly state this was a single-model multi-role simulation, not independent agents. No external research was conducted.",1800);
+   usage.model_calls++;usage.input_tokens+=Number(d.usage?.prompt_tokens||0);usage.output_tokens+=Number(d.usage?.completion_tokens||0);if(d.usage?.neurons)usage.neurons+=d.usage.neurons;if(d.finish_reason==="length")throw Error("Director report was truncated; no incomplete report was marked complete.");
+   const partial=failedIndependent.length+failedCritique.length+failedRevision.length>0,reportData={execution_mode:"single-model-multirole-orchestration",model:MODEL,specialists:finalMembers.map(x=>({member_key:x.member.member_key,name:x.member.display_name})),unavailable_stages:incomplete,debate_rounds:rounds,usage,verified_external_sources:false,partial,notes:["One model generated role-conditioned perspectives; this is not an independent multi-agent run.","No external source retrieval was performed.","Failed or truncated stages are reported as unavailable."]};
+   report=(await insert(env,t,"final_reports",[{session_id:s.id,workspace_id:s.workspace_id,version:(reports[0]?.version||0)+1,report_markdown:d.content,report_data:reportData,provider:"cloudflare-workers-ai",model:MODEL,input_tokens:Number.isInteger(d.usage?.prompt_tokens)?d.usage.prompt_tokens:null,output_tokens:Number.isInteger(d.usage?.completion_tokens)?d.usage.completion_tokens:null,finish_reason:d.finish_reason}]))[0];
+  }
+  await patch(env,t,"council_sessions","id=eq."+s.id,{status:"completed",completed_at:new Date().toISOString(),settings:{...(s.settings||{}),run_diagnostics:{partial:!!report.report_data?.partial,completed_specialists:finalMembers.length,total_specialists:selected.length,usage,completed_at:new Date().toISOString()}}});
+  return out({data:{session_id:s.id,status:"completed",report,specialist_count:finalMembers.length,total_specialists:selected.length,partial:!!report.report_data?.partial,failed_stages:report.report_data?.unavailable_stages||{},execution_mode:"single-model-multirole-orchestration",usage,model:MODEL,debate_rounds:rounds},disclosure:"One model, multiple role-conditioned perspectives; not independent agents or a multi-model ensemble."},201);
+ }catch(e){const detail=clean(String(e),1400);await patch(env,t,"council_sessions","id=eq."+s.id,{status:"failed",settings:{...(s.settings||{}),run_diagnostics:{failure_stage:current,error:detail,partial_usage:usage,failed_at:new Date().toISOString()}}}).catch(()=>{});return out({error:"Council run failed",detail,failure_stage:current,partial_usage:usage,retryable:true,session_id:s.id},502);}
+}
+
+async function chatTurn(request,env,a,b){
+  const t=a.token;
+  if(typeof b.session_id!=="string"||typeof b.message!=="string"||!b.message.trim())return out({error:"session_id and message are required"},400);
+  const userText=clean(b.message,10000).trim();
+  const turnId=typeof b.turn_id==="string"&&b.turn_id.length<100?b.turn_id:crypto.randomUUID();
+  const ss=await rows(env,t,"council_sessions","id=eq."+encodeURIComponent(b.session_id)+"&select=id,workspace_id,title,research_question,status,settings");
+  const s=ss[0];if(!s)return out({error:"Session not found or access denied"},404);
+  if(s.status==="running")return out({error:"This conversation is already processing another turn.",status:s.status},409);
+  const snapshots=await rows(env,t,"session_council_members","session_id=eq."+encodeURIComponent(s.id)+"&select=member_key,display_name,member_type,instruction_snapshot,specialties_snapshot&order=created_at.asc");
+  const cfg=s.settings?.chat||{};
+  const modelKey=typeof b.model_key==="string"&&b.model_key?b.model_key:(cfg.model_key||"");
+  let activeModel=MODEL;
+  if(modelKey){const mr=await rows(env,t,"council_models","workspace_id=eq."+encodeURIComponent(s.workspace_id)+"&model_key=eq."+encodeURIComponent(modelKey)+"&is_enabled=eq.true&select=model_key,provider,model_name");const chosen=mr[0];if(!chosen)return out({error:"Selected model is not registered or enabled in this workspace.",code:"MODEL_NOT_FOUND"},422);if(chosen.provider!=="cloudflare")return out({error:"This provider is registered but not executable yet. A server-side adapter and secret are required.",code:"PROVIDER_NOT_CONNECTED",provider:chosen.provider},422);activeModel=chosen.model_name;}
+  const requested=Array.isArray(cfg.selected_member_keys)?cfg.selected_member_keys:(Array.isArray(b.member_keys)?b.member_keys:[]);
+  const pool=snapshots.filter(m=>m.member_type!=="director");
+  const selected=requested.length?pool.filter(m=>requested.includes(m.member_key)):pool;
+  if(!selected.length)return out({error:"Select at least one enabled specialist in Chat Settings.",code:"NO_SPECIALISTS"},422);
+  if(selected.length>6)return out({error:"A maximum of six specialists can participate in one conversation."},422);
+  const claimed=await patch(env,t,"council_sessions","id=eq."+s.id+"&status=neq.running",{status:"running"});
+  if(!claimed.length)return out({error:"Conversation is busy. Refresh its messages and try again.",code:"SESSION_BUSY"},409);
+  try{
+    const all=await rows(env,t,"debate_messages","session_id=eq."+encodeURIComponent(s.id)+"&select=id,round_number,sender_type,sender_key,content,metadata,created_at&order=created_at.asc");
+    const chat=all.filter(m=>m.metadata?.channel==="chat").sort((x,y)=>String(x.created_at).localeCompare(String(y.created_at)));
+    const existingAssistant=chat.find(m=>m.metadata?.turn_id===turnId&&m.metadata?.role==="assistant");
+    if(existingAssistant){await patch(env,t,"council_sessions","id=eq."+s.id,{status:"completed"});return out({data:{session_id:s.id,message:existingAssistant.content,turn_id:turnId,reused:true,finish_reason:existingAssistant.metadata?.finish_reason||"stop"}});}
+    const existingUser=chat.find(m=>m.metadata?.turn_id===turnId&&m.metadata?.role==="user");
+    const turn=chat.filter(m=>m.metadata?.role==="user").length+(existingUser?0:1);
+    if(!existingUser)await message(env,t,s,turn,"user",null,userText,{channel:"chat",role:"user",turn_id:turnId});
+    const history=[...chat.filter(m=>m.metadata?.role==="user"||m.metadata?.role==="assistant"),...(existingUser?[]:[{content:userText,metadata:{channel:"chat",role:"user"}}])].slice(-14);
+    const transcript=history.map(m=>(m.metadata?.role==="user"?"USER":"COUNCIL")+": "+clean(m.content,2800)).join("\n\n").slice(-14000);
+    let priorCouncilContext="";
+    if(!chat.some(m=>m.metadata?.role==="assistant")){
+      const [priorAnalyses,priorReports]=await Promise.all([
+        rows(env,t,"specialist_analyses","session_id=eq."+encodeURIComponent(s.id)+"&select=specialist_name,analysis_text,status,metadata&order=created_at.asc"),
+        rows(env,t,"final_reports","session_id=eq."+encodeURIComponent(s.id)+"&select=report_markdown,report_data,finish_reason&order=version.desc&limit=1")
+      ]);
+      const latestBySpecialist=new Map();for(const x of priorAnalyses||[])if(x.metadata?.stage==="independent_analysis")latestBySpecialist.set(x.specialist_name,x);
+      const latestRecords=[...latestBySpecialist.values()];
+      const usable=latestRecords.filter(x=>x.status==="completed"&&x.metadata?.finish_reason!=="length"&&x.metadata?.incomplete!==true&&x.analysis_text);
+      const incomplete=latestRecords.filter(x=>x.status!=="completed"||x.metadata?.finish_reason==="length"||x.metadata?.incomplete===true).map(x=>x.specialist_name);
+      const report=priorReports?.[0]?.report_markdown||"";
+      priorCouncilContext=[
+        report?"Previously saved final report (historical context; it may be partial):\n"+clean(report,2600):"",
+        usable.length?"Previously saved complete specialist analyses:\n"+usable.slice(-6).map(x=>x.specialist_name+": "+clean(x.analysis_text,700)).join("\n\n"): "",
+        incomplete.length?"Specialist records marked incomplete or failed in the earlier run: "+incomplete.join(", "):""
+      ].filter(Boolean).join("\n\n").slice(0,8500);
+    }
+    const memberPolicies=cfg.specialist_policies||{};
+    const roleBrief=selected.map(m=>{
+      const specs=(m.specialties_snapshot||[]).map(x=>x?.specialty?.name||x?.name).filter(Boolean).join(", ");
+      const p=memberPolicies[m.member_key]||{};const depth=Math.min(10,Math.max(1,Number(p.thinking_depth)||5)),strict=Math.min(10,Math.max(1,Number(p.strictness)||5)),weight=Math.min(10,Math.max(1,Number(p.weight)||5));return "- "+clean(m.display_name,120)+" ["+clean(m.member_key,100)+"]"+(specs?" — "+clean(specs,400):"")+"\n  Lens/instructions: "+clean(m.instruction_snapshot,1000)+"\n  Analysis depth: "+depth+"/10; evidence scrutiny: "+strict+"/10; influence in synthesis: "+weight+"/10. Influence is relevance, not truth or evidence quality.";
+    }).join("\n");
+    const responseLanguage=["fa","en","auto"].includes(b.response_language)?b.response_language:(["fa","en","auto"].includes(cfg.response_language)?cfg.response_language:"auto");
+    const lang=responseLanguage==="auto"?( /[\u0600-\u06FF]/.test(userText)?"fa":"en"):responseLanguage;
+    const languageRule=lang==="fa"?"پاسخ را به فارسی طبیعی و روان بنویس و اصطلاحات تخصصی انگلیسی را در صورت نیاز داخل پرانتز حفظ کن.":"Respond in clear, natural English. Keep specialist terminology precise.";
+    const system=[
+      "You are COUNCIL, a continuing multidisciplinary research conversation coordinated by the Council Director.",
+      "The FIRST USER PROMPT is the immutable root of this conversation. Keep it as the conceptual anchor across every follow-up. Do not forget or silently replace it. If the user explicitly changes the subject, acknowledge the shift and preserve the distinction.",
+      "Selected specialist perspectives for this conversation:",
+      roleBrief,
+      "Director policy: analysis depth "+Math.min(10,Math.max(1,Number(cfg.director_policy?.thinking_depth)||5))+"/10; evidence scrutiny "+Math.min(10,Math.max(1,Number(cfg.director_policy?.strictness)||7))+"/10. Specialty weights (1-10) express relative attention, never factual correctness: "+selected.map(m=>clean(m.display_name,100)+"="+Math.min(10,Math.max(1,Number(cfg.director_policy?.specialty_weights?.[m.member_key])||5))+"/10").join(", ")+".",
+      "Use selected disciplines as distinct analytical lenses. Bring in each relevant perspective when it adds value, but do not force irrelevant roles into every answer. The Director integrates useful perspectives, preserves meaningful disagreement, and answers the latest user message directly.",
       "Previously saved reports and analyses are historical inputs only. Do not infer that every selected specialist contributed to the earlier result; disclose missing, failed or truncated roles when relevant.",
       "This runtime uses ONE model to generate role-conditioned perspectives. Never claim these are independent agents, separate model calls, external experts, or a multi-model ensemble.",
       "Separate established facts, user-provided premises, assumptions, inference, interpretation, and recommendations. Never invent sources, citations, experiments, credentials, or browsing. State when external verification is needed.",
@@ -172,4 +244,3 @@ async function chatTurnStream(request,env,a,b){
  }catch(e){const detail=clean(String(e),1200);await patch(env,t,"council_sessions","id=eq."+s.id,{status:"failed",settings:{...(s.settings||{}),chat:{...(s.settings?.chat||{}),last_error:detail,last_failed_at:new Date().toISOString()}}}).catch(()=>{});return out({error:"Chat turn failed",detail,session_id:s.id,turn_id:turnId,retryable:true},502);}
 }
 export default {async fetch(request,env){if(request.method==="OPTIONS")return new Response("ok",{headers:C});const u=new URL(request.url);if(request.method==="GET"&&u.pathname==="/health")return out({service:"COUNCIL Inference + Orchestration",status:"active",model:MODEL,features:["resumable_stages","bounded_retry","per_member_failure_records","truncation_detection"],max_members:MAX,max_parallel:PARALLEL,inference_on_health_check:false});if(request.method!=="POST")return out({error:"Not found"},404);const a=await auth(request,env);if(a.error)return a.error;let raw="";try{raw=await request.text()}catch{return out({error:"Invalid body"},400)}if(raw.length>120000)return out({error:"Body too large"},413);let body;try{body=JSON.parse(raw)}catch{return out({error:"Body must be JSON"},400)}if(!body||typeof body!=="object"||Array.isArray(body))return out({error:"JSON object required"},400);if(u.pathname==="/chat-turn-stream")return chatTurnStream(request,env,a,body);if(u.pathname==="/chat-turn")return chatTurn(request,env,a,body);if(u.pathname==="/run-session")return run(request,env,a,body);if(u.pathname==="/analyze")return out({error:"Legacy endpoint retired; use /run-session"},410);return out({error:"Not found"},404);}};
-[exit status 0]
