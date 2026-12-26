@@ -239,6 +239,43 @@ test("rejects requests without a bearer token before reading application data", 
   }
 });
 
+
+test("limits request body while streaming when Content-Length is absent", async () => {
+  let calls = 0;
+  const { env, restore } = fixture(async () => { calls++; return successStream(); });
+  let cancelled = false;
+  const body = new ReadableStream({
+    pull(controller) { controller.enqueue(new Uint8Array(60000)); },
+    cancel() { cancelled = true; },
+  });
+  try {
+    const response = await worker.fetch(new Request("https://worker.invalid/chat-turn-stream", {
+      method: "POST",
+      headers: { Authorization: "Bearer synthetic-test-token", "Content-Type": "application/json" },
+      body,
+      duplex: "half",
+    }), env);
+    assert.equal(response.status, 413);
+    assert.equal(calls, 0);
+    assert.equal(cancelled, true, "oversized body stream must be cancelled");
+  } finally {
+    restore();
+  }
+});
+
+test("restricts browser CORS to the canonical Staging Pages origin", async () => {
+  const { env, restore } = fixture(async () => successStream());
+  try {
+    const response = await worker.fetch(new Request("https://worker.invalid/health", {
+      headers: { Origin: "https://attacker.example" },
+    }), env);
+    assert.equal(response.headers.get("Access-Control-Allow-Origin"), "https://staging.council-app-4c5.pages.dev");
+    assert.equal(response.headers.get("Vary"), "Origin");
+  } finally {
+    restore();
+  }
+});
+
 test("Staging UI retries the same turn and hides superseded assistant records", async () => {
   const html = await readFile(resolve(root, "deployments/staging-preview/index.html"), "utf8");
   assert.match(html, /sendTurn\(S\.pending\.text,S\.pending\.id,true\)/);
