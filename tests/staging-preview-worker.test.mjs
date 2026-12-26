@@ -766,6 +766,7 @@ function makeSyntheticChatHarness(html, fetchImpl, onRender = () => {}, onLoadCh
     messages: [],
   };
   const notices = [];
+  const inputElement = { value: "" };
   const reads = { chatMessages: 0, sessions: 0, idleChecks: 0 };
   const sb = {
     auth: {
@@ -777,7 +778,7 @@ function makeSyntheticChatHarness(html, fetchImpl, onRender = () => {}, onLoadCh
   const send = makeUiFunction(html, "sendTurn", [
     "S", "sb", "uploadPendingAttachments", "syncComposerControls",
     "renderThread", "WORKER_URL", "fetch", "loadChatMessages",
-    "loadSessions", "waitForSessionIdle", "toast", "t", "renderApp",
+    "loadSessions", "waitForSessionIdle", "toast", "t", "renderApp", "$",
   ], [
     S,
     sb,
@@ -792,13 +793,14 @@ function makeSyntheticChatHarness(html, fetchImpl, onRender = () => {}, onLoadCh
     (message, isError) => notices.push({ message, isError }),
     key => key,
     () => {},
+    selector => selector === "#messageInput" ? inputElement : null,
   ], true);
   const stop = makeUiFunction(html, "stopTurn", ["S", "toast", "t"], [
     S,
     (message, isError) => notices.push({ message, isError }),
     key => key,
   ]);
-  return { S, send, stop, notices, reads };
+  return { S, send, stop, notices, reads, inputElement };
 }
 
 test("Staging UI Stop reloads and labels the persisted incomplete assistant turn", async () => {
@@ -845,10 +847,11 @@ test("Staging UI Stop reloads and labels the persisted incomplete assistant turn
   assert.equal(fetchCalls[0].init.signal.aborted, true, "Stop must abort the in-flight fetch signal");
   assert.equal(harness.S.busy, false);
   assert.equal(harness.S.abortController, null);
-  assert.equal(harness.S.pending, null);
+  assert.equal(harness.S.pending?.id, "stable-stop-turn", "a persisted interrupted turn must remain retryable with the same ID");
+  assert.equal(harness.S.pending?.text, "Synthetic interruption scenario");
   assert.equal(harness.S.temp, null);
   assert.equal(harness.S.streamText, "");
-  assert.equal(harness.S.error, null, "the persisted user turn should be reloaded, not reported as unsaved");
+  assert.equal(harness.S.error, "stopped", "the persisted incomplete turn should offer a same-turn retry");
   assert.equal(harness.S.messages.length, 2);
   assert.equal(harness.S.messages[1].metadata.incomplete, true);
   assert.equal(harness.S.messages[1].metadata.finish_reason, "cancelled");
@@ -911,4 +914,69 @@ test("Staging UI retry resends the same turn_id after a synthetic stream interru
   assert.equal(harness.S.busy, false);
   assert.equal(harness.reads.chatMessages, 1);
   assert.equal(harness.reads.sessions, 1);
+});
+
+
+function renderSyntheticThread(html, state) {
+  const element = { innerHTML: "", scrollTop: 0, scrollHeight: 1, querySelectorAll() { return []; } };
+  const retryButton = { addEventListener() {} };
+  const lookup = selector => {
+    if (selector === "#thread") return element;
+    if (selector === "#retryTurn" && element.innerHTML.includes('id="retryTurn"')) return retryButton;
+    return null;
+  };
+  const bubble = makeUiFunction(html, "threadBubble", ["t", "esc"], [key => key, value => String(value)]);
+  const render = makeUiFunction(html, "renderThread", [
+    "S", "$", "threadBubble", "t", "esc", "openAttachment", "sendTurn",
+  ], [state, lookup, bubble, key => key, value => String(value), () => {}, () => {}]);
+  render();
+  return element.innerHTML;
+}
+
+test("Staging UI Stop before persistence restores the draft and hides an inert Retry control", async () => {
+  const html = await readFile(resolve(root, "deployments/staging-preview/index.html"), "utf8");
+  let controller;
+  let markPartial;
+  const partialRendered = new Promise(resolve => { markPartial = resolve; });
+  const fetchImpl = async (_url, init) => {
+    const body = new ReadableStream({
+      start(c) {
+        controller = c;
+        c.enqueue(encoder.encode('data: {"type":"delta","text":"unsaved partial"}\\n\\n'));
+      },
+    });
+    init.signal.addEventListener("abort", () => {
+      try { controller.error(new DOMException("Synthetic abort", "AbortError")); } catch {}
+    }, { once: true });
+    return new Response(body, { status: 200 });
+  };
+  const harness = makeSyntheticChatHarness(html, fetchImpl, state => {
+    if (state.streamText === "unsaved partial") markPartial();
+  });
+  const originalText = "Draft restored after Stop";
+  const pending = harness.send(originalText, "unsaved-stop-turn");
+  await partialRendered;
+  harness.stop();
+  await pending;
+
+  assert.equal(harness.S.pending, null, "nothing should be retryable before a user message is persisted");
+  assert.equal(harness.S.error, "stoppedBeforePersist");
+  assert.equal(harness.inputElement.value, originalText, "restore the unsaved draft to the composer");
+  assert.equal(harness.S.streamText, "");
+  assert.equal(harness.S.busy, false);
+
+  const markup = renderSyntheticThread(html, {
+    ...harness.S,
+    active: { id: "synthetic-session", research_question: "Synthetic root question" },
+    messages: [],
+    report: null,
+  });
+  assert.doesNotMatch(markup, /id="retryTurn"/, "Retry must not be shown without a persisted turn ID");
+
+  const retryableMarkup = renderSyntheticThread(html, {
+    ...harness.S,
+    active: { id: "synthetic-session", research_question: "Synthetic root question" },
+    pending: { text: originalText, id: "unsaved-stop-turn" },
+  });
+  assert.match(retryableMarkup, /id="retryTurn"/, "Retry should appear when a turn is actually retryable");
 });
