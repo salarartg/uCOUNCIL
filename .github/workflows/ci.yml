@@ -35,5 +35,9 @@ jobs:
       - name: TypeScript checks
         run: npm run typecheck
 
+      - name: Staging Preview regression tests
+        run: npm run test:staging-preview
+
       - name: Production build
         run: npm run build
+[exit status 0]

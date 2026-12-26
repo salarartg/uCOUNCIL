@@ -1,0 +1,204 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { execFileSync } from "node:child_process";
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const workerSource = await readFile(resolve(root, "deployments/staging-preview/worker.js"), "utf8");
+const workerModule = await import(`data:text/javascript;base64,${Buffer.from(workerSource).toString("base64")}`);
+const worker = workerModule.default;
+const encoder = new TextEncoder();
+
+function fixture(aiRun) {
+  const db = {
+    session: {
+      id: "session-qa-1",
+      workspace_id: "workspace-qa-1",
+      title: "QA fixture",
+      research_question: "QA-only synthetic question",
+      status: "completed",
+      settings: { chat: { selected_member_keys: ["specialist-1"], response_language: "en", model_key: "" } },
+    },
+    members: [{
+      member_key: "specialist-1",
+      display_name: "QA Specialist",
+      member_type: "specialist",
+      instruction_snapshot: "Use careful reasoning.",
+      specialties_snapshot: [],
+    }],
+    messages: [],
+  };
+
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (input, init = {}) => {
+    const url = new URL(typeof input === "string" ? input : input.url);
+    const method = init.method || "GET";
+    if (url.pathname === "/auth/v1/user") {
+      return Response.json({ id: "qa-user" });
+    }
+    if (!url.pathname.startsWith("/rest/v1/")) {
+      throw new Error(`Unexpected test fetch: ${method} ${url.pathname}`);
+    }
+    const table = url.pathname.split("/").at(-1);
+    if (method === "GET" && table === "council_sessions") return Response.json([db.session]);
+    if (method === "GET" && table === "session_council_members") return Response.json(db.members);
+    if (method === "GET" && table === "debate_messages") return Response.json(db.messages);
+    if (method === "GET" && ["specialist_analyses", "final_reports"].includes(table)) return Response.json([]);
+    if (method === "PATCH" && table === "council_sessions") {
+      if (url.searchParams.get("status") === "neq.running" && db.session.status === "running") return Response.json([]);
+      Object.assign(db.session, JSON.parse(init.body));
+      return Response.json([db.session]);
+    }
+    if (method === "PATCH" && table === "debate_messages") {
+      const id = (url.searchParams.get("id") || "").replace(/^eq\./, "");
+      const target = db.messages.find(item => item.id === id);
+      if (!target) return Response.json([]);
+      Object.assign(target, JSON.parse(init.body));
+      return Response.json([target]);
+    }
+    if (method === "POST" && table === "debate_messages") {
+      const rows = JSON.parse(init.body).map((row, index) => ({
+        id: `message-${db.messages.length + index + 1}`,
+        created_at: new Date(Date.now() + db.messages.length + index).toISOString(),
+        ...row,
+      }));
+      db.messages.push(...rows);
+      return Response.json(rows, { status: 201 });
+    }
+    throw new Error(`Unexpected test route: ${method} ${url.pathname}`);
+  };
+
+  const env = {
+    APP_ENV: "staging-test",
+    SUPABASE_URL: "https://staging.invalid",
+    SUPABASE_PUBLISHABLE_KEY: "test-publishable-key",
+    AI: { run: aiRun },
+  };
+  return {
+    db,
+    env,
+    restore() { globalThis.fetch = originalFetch; },
+  };
+}
+
+function request(turnId, signal) {
+  return new Request("https://worker.invalid/chat-turn-stream", {
+    method: "POST",
+    headers: { Authorization: "Bearer synthetic-test-token", "Content-Type": "application/json" },
+    signal,
+    body: JSON.stringify({ session_id: "session-qa-1", message: "Synthetic retry test", turn_id: turnId, response_language: "en" }),
+  });
+}
+
+function successStream(text = "complete answer") {
+  return new ReadableStream({
+    start(controller) {
+      controller.enqueue(encoder.encode(`data: ${JSON.stringify({ response: text })}\n\n`));
+      controller.enqueue(encoder.encode("data: [DONE]\n\n"));
+      controller.close();
+    },
+  });
+}
+
+test("health check never invokes Workers AI", async () => {
+  let calls = 0;
+  const { env, restore } = fixture(async () => { calls++; return successStream(); });
+  try {
+    const response = await worker.fetch(new Request("https://worker.invalid/health"), env);
+    const payload = await response.json();
+    assert.equal(response.status, 200);
+    assert.equal(payload.inference_on_health_check, false);
+    assert.equal(calls, 0);
+  } finally {
+    restore();
+  }
+});
+
+test("retry reuses turn_id, supersedes a partial answer, and keeps one user message", async () => {
+  let calls = 0;
+  let retryPrompt = "";
+  const { db, env, restore } = fixture(async (_model, input) => {
+    calls++;
+    if (calls === 1) {
+      return new ReadableStream({
+        start(controller) {
+          controller.enqueue(encoder.encode('data: {"response":"partial"}\n\n'));
+          setTimeout(() => controller.error(new Error("synthetic stream interruption")), 10);
+        },
+      });
+    }
+    retryPrompt = input.messages.map(message => message.content).join("\n");
+    return successStream("recovered answer");
+  });
+  try {
+    const first = await worker.fetch(request("stable-turn-id"), env);
+    const firstBody = await first.text();
+    assert.match(firstBody, /"type":"error"/);
+    assert.equal(db.messages.filter(m => m.metadata?.role === "user").length, 1);
+    const partial = db.messages.find(m => m.metadata?.role === "assistant");
+    assert.ok(partial, "failed stream should persist its partial output");
+    assert.equal(partial.metadata.incomplete, true);
+
+    db.session.status = "failed";
+    const retry = await worker.fetch(request("stable-turn-id"), env);
+    const retryBody = await retry.text();
+    assert.match(retryBody, /"type":"done"/);
+    assert.equal(calls, 2);
+    assert.equal(retryPrompt.includes("partial"), false, "partial output must not leak into retry context");
+    assert.equal(db.messages.filter(m => m.metadata?.role === "user").length, 1);
+    assert.equal(partial.metadata.superseded, true);
+    const visibleAssistant = db.messages.filter(m => m.metadata?.role === "assistant" && m.metadata?.superseded !== true);
+    assert.equal(visibleAssistant.length, 1);
+    assert.equal(visibleAssistant[0].content, "recovered answer");
+    assert.equal(db.session.status, "completed");
+  } finally {
+    restore();
+  }
+});
+
+test("an abort that occurs while AI.run is opening cancels the returned stream", async () => {
+  let markStarted;
+  let releaseModel;
+  let cancelled = 0;
+  const started = new Promise(resolve => { markStarted = resolve; });
+  const waiting = new Promise(resolve => { releaseModel = resolve; });
+  const { db, env, restore } = fixture(async () => {
+    markStarted();
+    await waiting;
+    return new ReadableStream({
+      start(controller) {
+        controller.enqueue(encoder.encode('data: {"response":"must not persist"}\n\n'));
+      },
+      cancel() { cancelled++; },
+    });
+  });
+  const controller = new AbortController();
+  try {
+    const pending = worker.fetch(request("aborted-turn-id", controller.signal), env);
+    await started;
+    controller.abort();
+    releaseModel();
+    const response = await pending;
+    assert.equal(response.status, 200);
+    // Simulate the fetch caller disconnecting after its request signal was aborted.
+    await response.body.cancel("synthetic client disconnect");
+    assert.equal(cancelled, 1);
+    assert.equal(db.messages.filter(m => m.metadata?.role === "user").length, 1);
+    assert.equal(db.messages.filter(m => m.metadata?.role === "assistant").length, 0);
+    assert.equal(db.session.status, "completed");
+  } finally {
+    restore();
+  }
+});
+
+test("Staging UI retries the same turn and hides superseded assistant records", async () => {
+  const html = await readFile(resolve(root, "deployments/staging-preview/index.html"), "utf8");
+  assert.match(html, /sendTurn\(S\.pending\.text,S\.pending\.id,true\)/);
+  assert.match(html, /metadata\?\.superseded!==true/);
+  const scripts = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)];
+  assert.equal(scripts.length, 1, "expected one inline application script");
+  assert.doesNotThrow(() => execFileSync(process.execPath, ["--check", "--input-type=module"], { input: scripts[0][1] }), "Staging UI inline JavaScript module must parse");
+});
+[exit status 0]

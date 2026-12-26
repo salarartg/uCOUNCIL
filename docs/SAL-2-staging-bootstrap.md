@@ -38,3 +38,14 @@ This change applies only to the existing Cloudflare Pages Preview artifact and t
 - Staging now has 5 anonymous users in total. No credentials, access tokens, or signed URLs were recorded.
 - Browser assertions confirmed the empty model default label in both Persian and English and saved `model_key=""` in local preferences.
 - Updated Pages Preview deployment: `fdac5ed8-9b4f-4ed0-8f32-a848ad309ce9`, successful, with alias `staging.council-app-4c5.pages.dev`. Commit: `6901a325f75719d35ac9efcdf61d3f55ec7c75e9`.
+
+
+## Chat retry and cancellation regression follow-up — 2026-12-26
+- Fixed the Staging chat retry action to reuse the original `turn_id`. This preserves the Worker idempotency boundary and prevents a retry from inserting a second human message for the same turn.
+- The Preview Worker now reuses only a complete assistant answer for a repeated turn. Incomplete/truncated prior assistant output is marked `superseded` before a retry, excluded from subsequent conversation context, and hidden by the Staging UI message loader.
+- The Preview Worker re-checks `request.signal.aborted` after `AI.run` returns its stream and cancels the returned stream when the client disconnected during model stream initialization. The Workers AI binding call itself does not currently document an AbortSignal parameter; cancellation is applied to the returned readable stream.
+- Added `tests/staging-preview-worker.test.mjs` and the `test:staging-preview` script. Synthetic local tests cover health without inference, retry idempotency and partial-output supersession, cancellation during stream initialization, and Staging inline-script syntax. The AI binding is stubbed; no live model call or Supabase request is made by these tests.
+- CI now runs the Staging Preview regression suite alongside the existing typecheck and web build.
+- Source-of-truth risk remains: `deployments/staging-preview/index.html` and `deployments/staging-preview/worker.js` are the actual tested Staging artifacts, while `apps/web/src/App.tsx` and `apps/worker/src/index.ts` remain foundation scaffolds. The regular Vite build does not rebuild the deployed Staging UI. This mismatch must be resolved as a separate source-organization task before treating the scaffold build as validation of the deployed application.
+- The regression changes are local to the Staging deployment artifacts. They have not been deployed to Preview or Production as part of this check. Real inference remains blocked on Owner verification of the Workers AI account plan and remaining quota.
+[exit status 0]

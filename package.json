@@ -7,6 +7,8 @@
     "dev:web": "npm run dev --workspace @ucouncil/web",
     "dev:worker": "npm run dev --workspace @ucouncil/worker",
     "build": "npm run build --workspace @ucouncil/web",
-    "typecheck": "npm run typecheck --workspace @ucouncil/web && npm run typecheck --workspace @ucouncil/worker"
+    "typecheck": "npm run typecheck --workspace @ucouncil/web && npm run typecheck --workspace @ucouncil/worker",
+    "test:staging-preview": "node --test tests/staging-preview-worker.test.mjs"
   }
 }
+[exit status 0]
