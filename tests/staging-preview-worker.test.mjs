@@ -878,7 +878,7 @@ test("Staging UI retry resends the same turn_id after a synthetic stream interru
       const body = new ReadableStream({
         start(controller) {
           controller.enqueue(encoder.encode('data: {"type":"delta","text":"partial output"}\n\n'));
-          controller.error(new Error("synthetic transport interruption"));
+          setTimeout(() => controller.error(new Error("synthetic transport interruption")), 10);
         },
       });
       return new Response(body, { status: 200 });
