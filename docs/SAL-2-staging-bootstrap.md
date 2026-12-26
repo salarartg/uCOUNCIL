@@ -138,3 +138,13 @@ The Owner selected option 1 (temporary Staging stabilization). Until SAL-2 and S
 - Worker health, canonical CORS, non-reflection of untrusted origins and missing-bearer rejection are verified live.
 - Chat Stream with real inference, authenticated stream persistence, stop/abort under an active model stream, attachment upload/download and end-to-end history remain gated. Do not mark SAL-3 complete until those tests can run under the separate model quota approval and the remaining no-inference persistence tests are safely covered.
 - SAL-2 remains In Progress; SAL-3 remains Backlog. PR #1 remains Draft and unmerged.
+
+
+## Synthetic attachment and active-stream cancellation coverage — 2026-12-26
+
+- Extended `tests/staging-preview-worker.test.mjs` with an active-stream cancellation case: a partial SSE delta is consumed, the client response reader is cancelled, cancellation reaches the upstream model stream, and the partial assistant message is persisted with `incomplete=true` and `finish_reason=cancelled`.
+- Added invalid-attachment cases for more than four files, unsupported image MIME, files larger than 5 MiB, aggregate extracted text larger than 40,000 characters, and a path belonging to another session. Each case asserts no Storage read, no model call, no message write, and no session claim.
+- The first abort-test implementation produced an unresolved Promise in CI #30. The test was corrected to use the response reader cancellation path; CI #31 was superseded/cancelled while the branch advanced.
+- GitHub Actions CI run #32 (`51981370502`) for head `8c12ff0f2e588b91dfb2d897a1a975e8e44fa89d` completed successfully. All workflow steps passed, including Foundation TypeScript, Worker syntax, Foundation build, and synthetic Staging tests **11/11**.
+- Tests use mocked in-memory Supabase/Storage and a mocked Workers AI stream. No live inference, Storage access, database mutation, or Production change occurred. No Pages or Worker deployment was made.
+- SAL-3 remains incomplete: authenticated live Chat Stream and persistence, real browser interruption, attachment upload/download, and end-to-end history still require acceptance. Real inference remains blocked on Owner verification of Cloudflare plan and quota. SAL-2 remains In Progress; PR #1 remains Draft and unmerged.
