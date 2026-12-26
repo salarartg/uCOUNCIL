@@ -43,4 +43,13 @@ Copy `.env.example` to `.env.local` for local web configuration. Use Cloudflare'
 
 ## Current implementation
 
-Initial scaffold only. Authentication, persistence, model inference, file handling, external retrieval, and Solana integration are not implemented in this codebase yet.
+The repository currently contains two distinct implementation tracks:
+
+1. **Foundation scaffold** — `apps/web/` (React/Vite) and `apps/worker/` (TypeScript Worker). These are the intended foundation architecture, but remain minimal scaffolds; their local dev/build commands do not reproduce the deployed Staging application.
+2. **Staging Preview bundle** — `deployments/staging-preview/index.html` and `deployments/staging-preview/worker.js`. These are the actual standalone UI and Worker source artifacts currently used by the Staging Preview environment. They are not generated from the foundation scaffold.
+
+Consequently, `npm run build` and `npm run typecheck` validate the foundation packages only; they are not a complete build or acceptance test of the deployed Staging application. `apps/worker/wrangler.toml` also points to the local scaffold at `apps/worker/src/index.ts`, not to the Preview Worker artifact.
+
+The Staging bundle currently implements a single-model, role-conditioned Council interaction flow and Staging Supabase integration. The real model-inference path has not passed live acceptance and remains gated on Owner verification of Cloudflare plan and quota. External retrieval, independent multi-model execution, Solana, token, treasury, and payment features are not represented as implemented.
+
+Do not consolidate, replace, or restructure these tracks without the separate Owner-reviewed source-of-truth decision. Production remains outside this Staging workflow.
