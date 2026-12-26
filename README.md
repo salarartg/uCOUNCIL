@@ -52,4 +52,13 @@ Consequently, `npm run build` and `npm run typecheck` validate the foundation pa
 
 The Staging bundle currently implements a single-model, role-conditioned Council interaction flow and Staging Supabase integration. The real model-inference path has not passed live acceptance and remains gated on Owner verification of Cloudflare plan and quota. External retrieval, independent multi-model execution, Solana, token, treasury, and payment features are not represented as implemented.
 
-Do not consolidate, replace, or restructure these tracks without the separate Owner-reviewed source-of-truth decision. Production remains outside this Staging workflow.
+## Approved interim Staging operating baseline — 2026-12-26
+
+The Owner approved the temporary stabilization path:
+
+- The two files in `deployments/staging-preview/` remain the sole operational source artifacts for the existing Staging Preview through the SAL-2 and SAL-3 gates.
+- `apps/web/` and `apps/worker/` remain separate foundation scaffolds. Their development, typecheck and build commands must be labelled as foundation-only and must not be presented as a build of the deployed Staging application.
+- CI validates the Staging Worker and UI regression artifacts separately from Foundation TypeScript checks and the Foundation Vite build.
+- No source migration, shared build pipeline, artifact replacement, production deployment, or live inference is included in this interim decision. A later consolidation requires a separate proposal and approval after the acceptance gates.
+
+This decision stabilizes the current Preview workflow; it does not declare the two implementation tracks equivalent or the foundation scaffolds production-ready.
