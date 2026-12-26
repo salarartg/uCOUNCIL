@@ -148,3 +148,12 @@ The Owner selected option 1 (temporary Staging stabilization). Until SAL-2 and S
 - GitHub Actions CI run #32 (`51981370502`) for head `8c12ff0f2e588b91dfb2d897a1a975e8e44fa89d` completed successfully. All workflow steps passed, including Foundation TypeScript, Worker syntax, Foundation build, and synthetic Staging tests **11/11**.
 - Tests use mocked in-memory Supabase/Storage and a mocked Workers AI stream. No live inference, Storage access, database mutation, or Production change occurred. No Pages or Worker deployment was made.
 - SAL-3 remains incomplete: authenticated live Chat Stream and persistence, real browser interruption, attachment upload/download, and end-to-end history still require acceptance. Real inference remains blocked on Owner verification of Cloudflare plan and quota. SAL-2 remains In Progress; PR #1 remains Draft and unmerged.
+
+
+## Turn persistence and chronological-history synthetic coverage — 2026-12-26
+
+- Added a successful-turn persistence test: asserts user message precedes assistant message, both share the same turn ID, completion metadata is complete, and replaying the same completed turn returns the saved answer without a second model invocation or duplicate message rows.
+- Added a consecutive-turn history test: sends a second user message and verifies the next mocked model prompt contains the immutable first-prompt anchor, the prior user/assistant exchange, and the latest follow-up in chronological order. It also checks round numbers and final message order.
+- CI #34 exposed a test-harness assumption: the Worker sends user content as a structured multimodal content array, not a plain string. The test now extracts text parts from that array. Final GitHub Actions CI run #35 (`51981779409`) for head `854c2ee367e84c4e6892257fb0096a628ea8a153` succeeded; all steps passed and the synthetic suite is **13/13**.
+- These tests exercise the Worker against in-memory Supabase/Storage mocks and a mocked Workers AI stream. They do not establish live Supabase persistence or real inference. No live database, Storage, model, Pages/Worker runtime, or Production resources were modified.
+- SAL-3 remains incomplete pending authenticated live Chat Stream, actual persisted history, real browser interruption, attachment upload/download, and Owner-approved inference quota verification. PR #1 remains Draft and unmerged.
