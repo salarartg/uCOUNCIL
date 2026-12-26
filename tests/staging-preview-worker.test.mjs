@@ -643,3 +643,45 @@ test("attachment file input clears its value after selection so the same file ca
   assert.match(html, /\$\("#fileInput"\)\.onchange=async e=>\{try\{await prepareFiles\(Array\.from\(e\.target\.files\|\|\[\]\)\)\}catch\(x\)\{toast\(x\.message\|\|String\(x\),true\)\}e\.target\.value=""\}/);
   assert.match(html, /id="fileInput" type="file" hidden multiple accept="image\/jpeg,image\/png,image\/webp,application\/pdf,text\/plain,text\/markdown,text\/csv,application\/json,text\/html,text\/xml"/);
 });
+
+
+test("attachment download requests a 300-second signed URL and opens with noopener", async () => {
+  const html = await readFile(resolve(root, "deployments/staging-preview/index.html"), "utf8");
+  const events = [];
+  const sb = { storage: { from(bucket) {
+    assert.equal(bucket, "council-attachments");
+    return { async createSignedUrl(path, expiresIn) {
+      events.push({ path, expiresIn });
+      return { data: { signedUrl: "https://signed.invalid/private-object" }, error: null };
+    } };
+  } } };
+  const fakeWindow = { open(...args) { events.push({ open: args }); } };
+  const toasts = [];
+  const openAttachment = makeUiFunction(html, "openAttachment", ["sb", "window", "toast"], [
+    sb, fakeWindow, (...args) => toasts.push(args),
+  ], true);
+  await openAttachment("workspace-qa/session-qa/private.txt");
+  assert.deepEqual(events[0], { path: "workspace-qa/session-qa/private.txt", expiresIn: 300 });
+  assert.deepEqual(events[1], { open: ["https://signed.invalid/private-object", "_blank", "noopener,noreferrer"] });
+  assert.equal(toasts.length, 0);
+});
+
+test("attachment download reports signed-URL failure without opening a window", async () => {
+  const html = await readFile(resolve(root, "deployments/staging-preview/index.html"), "utf8");
+  const opened = [];
+  const toasts = [];
+  const sb = { storage: { from() {
+    return { async createSignedUrl() {
+      return { data: null, error: new Error("synthetic signed URL failure") };
+    } };
+  } } };
+  const openAttachment = makeUiFunction(html, "openAttachment", ["sb", "window", "toast"], [
+    sb, { open(...args) { opened.push(args); } }, (...args) => toasts.push(args),
+  ], true);
+  await openAttachment("workspace-qa/session-qa/private.txt");
+  assert.equal(opened.length, 0, "failed URL creation must not open a new tab");
+  assert.equal(toasts.length, 1);
+  assert.equal(toasts[0][0], "synthetic signed URL failure");
+  assert.equal(toasts[0][1], true);
+});
+
