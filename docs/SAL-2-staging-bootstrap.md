@@ -157,3 +157,13 @@ The Owner selected option 1 (temporary Staging stabilization). Until SAL-2 and S
 - CI #34 exposed a test-harness assumption: the Worker sends user content as a structured multimodal content array, not a plain string. The test now extracts text parts from that array. Final GitHub Actions CI run #35 (`51981779409`) for head `854c2ee367e84c4e6892257fb0096a628ea8a153` succeeded; all steps passed and the synthetic suite is **13/13**.
 - These tests exercise the Worker against in-memory Supabase/Storage mocks and a mocked Workers AI stream. They do not establish live Supabase persistence or real inference. No live database, Storage, model, Pages/Worker runtime, or Production resources were modified.
 - SAL-3 remains incomplete pending authenticated live Chat Stream, actual persisted history, real browser interruption, attachment upload/download, and Owner-approved inference quota verification. PR #1 remains Draft and unmerged.
+
+
+## Attachment composer lifecycle hardening and UI-level synthetic tests — 2026-12-26
+
+- Updated `prepareFiles` to stage an entire selected batch before mutating `S.attachments`. If one file in a multi-select batch is unsupported, too large, or fails extraction, earlier files in that batch are not partially retained.
+- The UI now enforces the same 40,000-character aggregate extracted-text limit as the Preview Worker. Persian and English error messages were added.
+- Added eight UI-function harness tests using extracted inline functions and in-memory mocks: atomic multi-file rejection, aggregate extracted-text limit, valid batch at exactly 40,000 characters, attachment-chip removal, workspace/session-scoped object key format, upload metadata/options, rollback of prior uploads on a later upload failure, abort cleanup after a just-completed upload, and file input reset/reselection semantics (the set includes eight test cases as implemented).
+- CI #37 (`51982104322`) for head `3e885740dbf8111eb682d280857e77b7d0ead0d5` completed successfully: **21/21 synthetic tests passed**, 0 failures/cancellations; Foundation TypeScript checks, Worker syntax check, and Foundation build all passed.
+- This is a Staging source-branch change only. No Pages Preview deploy occurred; therefore this UI fix is not yet on the live Staging alias. No Supabase DB/Storage writes, Worker deployment, inference, or Production changes occurred.
+- Remaining live acceptance gates are unchanged: authenticated Chat Stream/persistence, real active-stream interruption, attachment upload/download and signed URL, end-to-end history, and model inference only after Owner verification of Cloudflare plan/quota. PR #1 remains Draft and unmerged; SAL-2 remains In Progress and SAL-3 remains incomplete.
