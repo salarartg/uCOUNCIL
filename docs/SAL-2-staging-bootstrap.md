@@ -200,3 +200,5 @@ The Owner selected option 1 (temporary Staging stabilization). Until SAL-2 and S
 - Removed all four chips and verified the composer returned to zero attachments. Combined with the prior 48,000-character rejection test, both sides of the UI limit are now verified live.
 - No Send action was taken; no upload, Storage operation, signed URL, DB/message write, or inference occurred. The temporary boundary test directory was deleted. Workspace and existing history remained unchanged.
 - GitHub Actions CI run #42 (`51983175291`) for docs head `4d12df5fabf945c255b11e86f951e78c0649717c` completed successfully: Foundation TypeScript, Worker syntax, synthetic suite 21/21, and Foundation build all passed.
+
+- Follow-up documentation head `d476a046e7d3f74c747e59629c93c151f8fae8e5` passed GitHub Actions CI run #43 (`51983315138`): Foundation TypeScript, Worker syntax, synthetic Staging tests (21/21), and Foundation build all passed. Documentation-only follow-up; no runtime change.
