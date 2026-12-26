@@ -13,7 +13,7 @@ Private conversations, user files, credentials, and cognitive profiles remain of
 
 ## Repository status
 
-This repository is the greenfield source of truth. Existing Cloudflare deployments and the existing Supabase project are reference systems only until their environments are isolated and changes are explicitly approved.
+This repository is the canonical source-control and documentation record. For the current Staging Preview only, the approved operational source artifacts are `deployments/staging-preview/index.html` and `deployments/staging-preview/worker.js` until the SAL-2 and SAL-3 gates close. The `apps/web/` and `apps/worker/` packages remain separate Foundation scaffolds and do not generate the deployed Staging application. Staging uses its own verified Supabase project; Production remains a separate, unchanged environment.
 
 The current deployed Council implementation was observed to use one executable model with role prompting. This repository does not claim independent multi-model execution or external retrieval.
 
