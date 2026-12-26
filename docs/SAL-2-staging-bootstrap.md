@@ -110,3 +110,31 @@ The Owner selected option 1 (temporary Staging stabilization). Until SAL-2 and S
 - The helper's full focus trap (initial focus + Tab/Shift+Tab wrap + focus restoration) was previously tested in an isolated headless harness; direct integrated focus-trap verification against the live app remains a follow-up.
 - This deployment affected Pages Preview `staging` only. Preview Worker v7 was not redeployed; Supabase resources, Production Pages/Worker/Supabase, and database contents were not changed. No model inference was invoked.
 - SAL-2 remains In Progress. SAL-3 is still incomplete pending the remaining chat-stream, persistence, interruption, attachment and accessibility acceptance gates. PR #1 remains open, Draft and unmerged.
+
+
+## Additional no-inference SAL-3 checks — 2026-12-26
+
+### Live modal focus management
+- On the canonical Staging UI, opened Settings and verified the dialog was exposed to the browser accessibility tree as a dialog.
+- Shift+Tab from the close control wrapped to the last interactive control (Save settings). Tab from Save settings wrapped to the close control at the beginning.
+- Escape closed the modal. The focused outline returned to the Settings button that invoked it.
+- These checks were performed in the live Staging browser, not only in a helper harness. No setting was saved.
+
+### Bilingual UI smoke test
+- Switched the live UI from Persian to English; the page navigation, history actions, New Project control and modal labels were localized in English.
+- Opened Settings and confirmed the dialog title, close action and response-language field labels were English.
+- Dismissed the dialog and restored Persian. The current workspace selection and conversation history remained unchanged.
+
+### Preview Worker live security/health checks
+- `GET /health`: HTTP 200; response explicitly reports `inference_on_health_check=false`.
+- `OPTIONS /chat-turn-stream` from the canonical Pages Staging origin: HTTP 200; `Access-Control-Allow-Origin` equals the canonical Staging origin; `Vary: Origin` is present.
+- The same preflight using an untrusted origin did not receive an allow-origin matching that origin (the server continues to emit the fixed canonical Staging origin, not the request's origin); browser CORS therefore does not authorize the untrusted origin.
+- `POST /chat-turn-stream` with no bearer token: HTTP 401 and `Authentication required`. Worker source confirms auth is checked before bounded body parsing, application table reads, Storage reads, or inference dispatch.
+- No model inference, database CRUD, Storage upload, session mutation, or Production change occurred.
+
+### Current acceptance boundary
+- Modal Escape behavior, initial focus, forward/reverse focus wrapping and return-to-trigger focus are now verified in the live UI.
+- Bilingual Persian/English control labels and modal text are verified.
+- Worker health, canonical CORS, non-reflection of untrusted origins and missing-bearer rejection are verified live.
+- Chat Stream with real inference, authenticated stream persistence, stop/abort under an active model stream, attachment upload/download and end-to-end history remain gated. Do not mark SAL-3 complete until those tests can run under the separate model quota approval and the remaining no-inference persistence tests are safely covered.
+- SAL-2 remains In Progress; SAL-3 remains Backlog. PR #1 remains Draft and unmerged.
