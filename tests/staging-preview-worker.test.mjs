@@ -746,3 +746,150 @@ test("reads a valid private image attachment from its scoped Storage path and se
     restore();
   }
 });
+
+function makeSyntheticChatHarness(html, fetchImpl, onRender = () => {}) {
+  const S = {
+    busy: false,
+    active: { id: "synthetic-session", status: "completed" },
+    prefs: {
+      response_language: "en",
+      selected_member_keys: ["specialist-1"],
+      model_key: "",
+      think_harder: false,
+    },
+    pending: null,
+    temp: null,
+    streamText: "",
+    error: null,
+    abortController: null,
+    attachments: [],
+    messages: [],
+  };
+  const notices = [];
+  const reads = { chatMessages: 0, sessions: 0, idleChecks: 0 };
+  const sb = {
+    auth: {
+      async getSession() {
+        return { data: { session: { access_token: "synthetic-only-token" } } };
+      },
+    },
+  };
+  const send = makeUiFunction(html, "sendTurn", [
+    "S", "sb", "uploadPendingAttachments", "syncComposerControls",
+    "renderThread", "WORKER_URL", "fetch", "loadChatMessages",
+    "loadSessions", "waitForSessionIdle", "toast", "t", "renderApp",
+  ], [
+    S,
+    sb,
+    async () => [],
+    () => {},
+    () => onRender(S),
+    "https://worker.synthetic.invalid",
+    fetchImpl,
+    async () => { reads.chatMessages++; },
+    async () => { reads.sessions++; },
+    async () => { reads.idleChecks++; return true; },
+    (message, isError) => notices.push({ message, isError }),
+    key => key,
+    () => {},
+  ], true);
+  const stop = makeUiFunction(html, "stopTurn", ["S", "toast", "t"], [
+    S,
+    (message, isError) => notices.push({ message, isError }),
+    key => key,
+  ]);
+  return { S, send, stop, notices, reads };
+}
+
+test("Staging UI Stop aborts a synthetic active stream and clears unsaved partial output", async () => {
+  const html = await readFile(resolve(root, "deployments/staging-preview/index.html"), "utf8");
+  const fetchCalls = [];
+  let streamController;
+  let markFetchStarted;
+  let markPartialRendered;
+  const fetchStarted = new Promise(resolve => { markFetchStarted = resolve; });
+  const partialRendered = new Promise(resolve => { markPartialRendered = resolve; });
+  const fetchImpl = async (url, init) => {
+    fetchCalls.push({ url, init });
+    const body = new ReadableStream({
+      start(controller) {
+        streamController = controller;
+        controller.enqueue(encoder.encode('data: {"type":"delta","text":"synthetic partial"}\\n\\n'));
+      },
+    });
+    init.signal.addEventListener("abort", () => {
+      try { streamController.error(new DOMException("Synthetic client abort", "AbortError")); } catch {}
+    }, { once: true });
+    markFetchStarted();
+    return new Response(body, { status: 200 });
+  };
+  const harness = makeSyntheticChatHarness(html, fetchImpl, state => {
+    if (state.streamText === "synthetic partial") markPartialRendered();
+  });
+  const pending = harness.send("Synthetic interruption scenario", "stable-stop-turn");
+  await fetchStarted;
+  await partialRendered;
+  harness.stop();
+  await pending;
+
+  assert.equal(fetchCalls.length, 1);
+  assert.equal(fetchCalls[0].url, "https://worker.synthetic.invalid/chat-turn-stream");
+  assert.equal(fetchCalls[0].init.signal.aborted, true, "Stop must abort the in-flight fetch signal");
+  assert.equal(harness.S.busy, false);
+  assert.equal(harness.S.abortController, null);
+  assert.equal(harness.S.pending, null);
+  assert.equal(harness.S.temp, null);
+  assert.equal(harness.S.streamText, "", "unsaved partial output must be cleared from the composer");
+  assert.equal(harness.S.error, "stoppedBeforePersist", "the UI must disclose that no user turn was persisted");
+  assert.equal(harness.reads.idleChecks, 1);
+  assert.equal(harness.reads.chatMessages, 1);
+  assert.equal(harness.reads.sessions, 1);
+  assert.ok(harness.notices.some(item => item.message === "stopping"));
+  assert.ok(harness.notices.some(item => item.message === "stopped"));
+});
+
+test("Staging UI retry resends the same turn_id after a synthetic stream interruption", async () => {
+  const html = await readFile(resolve(root, "deployments/staging-preview/index.html"), "utf8");
+  const requests = [];
+  let calls = 0;
+  const fetchImpl = async (_url, init) => {
+    requests.push(JSON.parse(init.body));
+    calls++;
+    if (calls === 1) {
+      const body = new ReadableStream({
+        start(controller) {
+          controller.enqueue(encoder.encode('data: {"type":"delta","text":"partial output"}\\n\\n'));
+          controller.error(new Error("synthetic transport interruption"));
+        },
+      });
+      return new Response(body, { status: 200 });
+    }
+    const body = new ReadableStream({
+      start(controller) {
+        controller.enqueue(encoder.encode('data: {"type":"delta","text":"recovered output"}\\n\\n'));
+        controller.enqueue(encoder.encode('data: {"type":"done","finish_reason":"stop","incomplete":false}\\n\\n'));
+        controller.close();
+      },
+    });
+    return new Response(body, { status: 200 });
+  };
+  const harness = makeSyntheticChatHarness(html, fetchImpl);
+  await harness.send("Synthetic retry scenario", "stable-retry-turn");
+  assert.equal(harness.S.pending?.id, "stable-retry-turn");
+  assert.equal(harness.S.pending?.text, "Synthetic retry scenario");
+  assert.equal(harness.S.error, "synthetic transport interruption");
+  assert.equal(harness.S.streamText, "partial output");
+
+  await harness.send(harness.S.pending.text, harness.S.pending.id, true);
+
+  assert.equal(calls, 2);
+  assert.deepEqual(requests.map(item => item.turn_id), ["stable-retry-turn", "stable-retry-turn"]);
+  assert.deepEqual(requests.map(item => item.message), ["Synthetic retry scenario", "Synthetic retry scenario"]);
+  assert.equal(harness.S.pending, null);
+  assert.equal(harness.S.error, null);
+  assert.equal(harness.S.streamText, "");
+  assert.equal(harness.S.active.status, "completed");
+  assert.equal(harness.S.busy, false);
+  assert.equal(harness.reads.chatMessages, 1);
+  assert.equal(harness.reads.sessions, 1);
+});
