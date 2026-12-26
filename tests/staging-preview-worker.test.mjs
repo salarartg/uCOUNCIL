@@ -347,8 +347,7 @@ test("rejects invalid attachment batches before Storage, model invocation, or me
       }],
       status: 413,
     },
-    {
-[exit status 0]name: "aggregate extracted text over limit",
+    {name: "aggregate extracted text over limit",
       attachments: Array.from({ length: 4 }, (_, i) => ({
         path: `workspace-qa-1/session-qa-1/oversized-${i}.txt`,
         name: `oversized-${i}.txt`,
@@ -747,4 +746,3 @@ test("reads a valid private image attachment from its scoped Storage path and se
     restore();
   }
 });
-[exit status 0]
