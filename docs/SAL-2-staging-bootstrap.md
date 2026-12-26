@@ -167,3 +167,12 @@ The Owner selected option 1 (temporary Staging stabilization). Until SAL-2 and S
 - CI #37 (`51982104322`) for head `3e885740dbf8111eb682d280857e77b7d0ead0d5` completed successfully: **21/21 synthetic tests passed**, 0 failures/cancellations; Foundation TypeScript checks, Worker syntax check, and Foundation build all passed.
 - This is a Staging source-branch change only. No Pages Preview deploy occurred; therefore this UI fix is not yet on the live Staging alias. No Supabase DB/Storage writes, Worker deployment, inference, or Production changes occurred.
 - Remaining live acceptance gates are unchanged: authenticated Chat Stream/persistence, real active-stream interruption, attachment upload/download and signed URL, end-to-end history, and model inference only after Owner verification of Cloudflare plan/quota. PR #1 remains Draft and unmerged; SAL-2 remains In Progress and SAL-3 remains incomplete.
+
+
+## Attachment removal accessibility follow-up — 2026-12-26
+
+- The attachment-chip remove control now includes a localized `aria-label` using the existing `removeAttachment` string, rather than exposing only the multiplication symbol to assistive technology.
+- Extended the attachment-chip unit harness to verify the accessible name while retaining the existing removal-state assertion.
+- GitHub Actions CI run #39 (`51982284412`) for head `f7664230abd47ac5bceef59e06547b2355bb69ca` completed successfully: **21/21 synthetic tests**, 0 failures; Foundation TypeScript, Worker syntax, and Foundation build all passed.
+- The change remains source-only; no Pages Preview deployment occurred. Therefore neither the batch-validation fix nor this label update is yet present on the live Staging alias. No live DB/Storage operation, inference, Worker deployment, or Production change.
+- SAL-3 remains incomplete. PR #1 remains Draft and unmerged.
