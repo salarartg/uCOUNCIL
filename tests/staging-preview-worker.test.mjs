@@ -121,6 +121,64 @@ test("health check never invokes Workers AI", async () => {
   }
 });
 
+test("persists a successful turn in order and reuses a completed turn without another model call", async () => {
+  let calls = 0;
+  const { db, env, restore } = fixture(async () => {
+    calls++;
+    return successStream("first answer");
+  });
+  try {
+    const first = await worker.fetch(request("persisted-turn-id"), env);
+    const firstBody = await first.text();
+    assert.match(firstBody, /"type":"delta"/);
+    assert.match(firstBody, /"type":"done"/);
+    assert.equal(calls, 1);
+    assert.deepEqual(db.messages.map(m => m.metadata?.role), ["user", "assistant"]);
+    assert.deepEqual(db.messages.map(m => m.metadata?.turn_id), ["persisted-turn-id", "persisted-turn-id"]);
+    assert.equal(db.messages[1].content, "first answer");
+    assert.equal(db.messages[1].metadata.incomplete, false);
+    assert.equal(db.session.status, "completed");
+
+    const duplicate = await worker.fetch(request("persisted-turn-id"), env);
+    const duplicateBody = await duplicate.text();
+    assert.match(duplicateBody, /"type":"done","reused":true/);
+    assert.equal(calls, 1, "a completed turn must not invoke the model again");
+    assert.equal(db.messages.length, 2, "idempotent replay must not duplicate persisted messages");
+  } finally {
+    restore();
+  }
+});
+
+test("consecutive turns preserve chronological user/assistant history in the next prompt", async () => {
+  let calls = 0;
+  let secondPrompt = "";
+  const { db, env, restore } = fixture(async (_model, input) => {
+    calls++;
+    if (calls === 2) secondPrompt = input.messages[1].content;
+    return successStream(calls === 1 ? "answer to turn one" : "answer to turn two");
+  });
+  try {
+    const first = await worker.fetch(request("history-turn-one"), env);
+    await first.text();
+    const second = await worker.fetch(request("history-turn-two", undefined, {
+      message: "Follow-up question",
+    }), env);
+    await second.text();
+
+    assert.equal(calls, 2);
+    assert.ok(secondPrompt.includes("FIRST PROMPT — conversation anchor:"));
+    assert.ok(secondPrompt.includes("USER: Synthetic retry test"));
+    assert.ok(secondPrompt.includes("COUNCIL: answer to turn one"));
+    assert.ok(secondPrompt.includes("USER: Follow-up question"));
+    assert.deepEqual(db.messages.map(m => m.metadata?.role), ["user", "assistant", "user", "assistant"]);
+    assert.deepEqual(db.messages.map(m => m.round_number), [1, 1, 2, 2]);
+    assert.equal(db.messages[3].content, "answer to turn two");
+    assert.equal(db.session.status, "completed");
+  } finally {
+    restore();
+  }
+});
+
 test("retry reuses turn_id, supersedes a partial answer, and keeps one user message", async () => {
   let calls = 0;
   let retryPrompt = "";
