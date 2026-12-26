@@ -29,6 +29,7 @@ function fixture(aiRun) {
       specialties_snapshot: [],
     }],
     messages: [],
+    storageReads: [],
   };
 
   const originalFetch = globalThis.fetch;
@@ -37,6 +38,10 @@ function fixture(aiRun) {
     const method = init.method || "GET";
     if (url.pathname === "/auth/v1/user") {
       return Response.json({ id: "qa-user" });
+    }
+    if (url.pathname.startsWith("/storage/v1/object/authenticated/")) {
+      db.storageReads.push(url.pathname);
+      return new Response(new Uint8Array([1, 2, 3]), { headers: { "Content-Type": "image/png" } });
     }
     if (!url.pathname.startsWith("/rest/v1/")) {
       throw new Error(`Unexpected test fetch: ${method} ${url.pathname}`);
@@ -83,12 +88,12 @@ function fixture(aiRun) {
   };
 }
 
-function request(turnId, signal) {
+function request(turnId, signal, extra = {}) {
   return new Request("https://worker.invalid/chat-turn-stream", {
     method: "POST",
     headers: { Authorization: "Bearer synthetic-test-token", "Content-Type": "application/json" },
     signal,
-    body: JSON.stringify({ session_id: "session-qa-1", message: "Synthetic retry test", turn_id: turnId, response_language: "en" }),
+    body: JSON.stringify({ session_id: "session-qa-1", message: "Synthetic retry test", turn_id: turnId, response_language: "en", ...extra }),
   });
 }
 
@@ -193,6 +198,47 @@ test("an abort that occurs while AI.run is opening cancels the returned stream",
   }
 });
 
+
+test("rejects attachment path traversal before reading Storage or invoking the model", async () => {
+  let calls = 0;
+  const { db, env, restore } = fixture(async () => { calls++; return successStream(); });
+  try {
+    const response = await worker.fetch(request("path-traversal-turn", undefined, {
+      attachments: [{
+        path: "workspace-qa-1/session-qa-1/../session-qa-2/private.png",
+        name: "private.png",
+        mime_type: "image/png",
+        size: 3,
+      }],
+    }), env);
+    const payload = await response.json();
+    assert.equal(response.status, 400);
+    assert.equal(payload.code, "INVALID_ATTACHMENT");
+    assert.equal(db.storageReads.length, 0, "an invalid path must never reach Storage");
+    assert.equal(calls, 0, "invalid attachments must not invoke Workers AI");
+    assert.equal(db.messages.length, 0, "invalid attachments must not persist a chat turn");
+    assert.equal(db.session.status, "completed", "invalid input must not claim the session");
+  } finally {
+    restore();
+  }
+});
+
+test("rejects requests without a bearer token before reading application data", async () => {
+  let calls = 0;
+  const { env, restore } = fixture(async () => { calls++; return successStream(); });
+  try {
+    const response = await worker.fetch(new Request("https://worker.invalid/chat-turn-stream", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ session_id: "session-qa-1", message: "must not run" }),
+    }), env);
+    assert.equal(response.status, 401);
+    assert.equal(calls, 0);
+  } finally {
+    restore();
+  }
+});
+
 test("Staging UI retries the same turn and hides superseded assistant records", async () => {
   const html = await readFile(resolve(root, "deployments/staging-preview/index.html"), "utf8");
   assert.match(html, /sendTurn\(S\.pending\.text,S\.pending\.id,true\)/);
@@ -201,4 +247,3 @@ test("Staging UI retries the same turn and hides superseded assistant records", 
   assert.equal(scripts.length, 1, "expected one inline application script");
   assert.doesNotThrow(() => execFileSync(process.execPath, ["--check", "--input-type=module"], { input: scripts[0][1] }), "Staging UI inline JavaScript module must parse");
 });
-[exit status 0]
