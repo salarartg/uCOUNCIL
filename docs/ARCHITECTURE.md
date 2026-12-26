@@ -1,7 +1,20 @@
 # uCOUNCIL Architecture
 
-**Status:** Proposed baseline for Owner review  
-**Change class:** E — architecture proposal; no infrastructure changes are authorized by this document.
+**Status:** Approved system direction; implementation boundaries and changes remain explicitly gated.  
+**Change class:** E — architecture.
+
+## Approved interim Staging source decision — 2026-12-26
+
+The Owner selected the temporary stabilization option for the existing Staging environment:
+
+- `deployments/staging-preview/index.html` and `deployments/staging-preview/worker.js` remain the operational source artifacts for Staging Preview until the SAL-2 and SAL-3 acceptance gates are closed.
+- `apps/web/` and `apps/worker/` remain independent foundation scaffolds. Their Vite build and TypeScript checks validate only those scaffolds, not the deployed Staging application.
+- CI must keep Staging artifact syntax/regression checks separate from Foundation typecheck/build checks.
+- Do not migrate, consolidate, replace, or regenerate the deployed Staging bundle from the foundation scaffold under this decision.
+- Revisit consolidation only through a separate implementation proposal after SAL-2/SAL-3, including behavior parity, rollout, test coverage, rollback, and explicit Owner approval.
+
+This is a bounded operational decision for Staging Preview. It does not authorize Production changes, paid services, live inference, or a broader architecture migration.
+
 
 ## System boundaries
 
