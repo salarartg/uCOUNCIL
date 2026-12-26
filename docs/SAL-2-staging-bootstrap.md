@@ -37,7 +37,7 @@ This change applies only to the existing Cloudflare Pages Preview artifact and t
 - The test conversation was deleted through the UI. Read-back confirms 0 session rows, 0 session snapshots, 0 objects for that test session, and 0 total objects in the Staging attachment bucket.
 - Staging now has 5 anonymous users in total. No credentials, access tokens, or signed URLs were recorded.
 - Browser assertions confirmed the empty model default label in both Persian and English and saved `model_key=""` in local preferences.
-- Updated Pages Preview deployment: `fdac5ed8-9b4f-4ed0-8f32-a848ad309ce9`, successful, with alias `staging.council-app-4c5.pages.dev`. Commit: `6901a325f75719d35ac9efcdf61d3f55ec7c75e9`.
+- Previous Pages Preview deployment: `fdac5ed8-9b4f-4ed0-8f32-a848ad309ce9`, successful, with alias `staging.council-app-4c5.pages.dev`. Commit: `6901a325f75719d35ac9efcdf61d3f55ec7c75e9`.
 
 
 ## Chat retry and cancellation regression follow-up — 2026-12-26
@@ -47,5 +47,6 @@ This change applies only to the existing Cloudflare Pages Preview artifact and t
 - Added `tests/staging-preview-worker.test.mjs` and the `test:staging-preview` script. Synthetic local tests cover health without inference, retry idempotency and partial-output supersession, cancellation during stream initialization, and Staging inline-script syntax. The AI binding is stubbed; no live model call or Supabase request is made by these tests.
 - CI now runs the Staging Preview regression suite alongside the existing typecheck and web build.
 - Source-of-truth risk remains: `deployments/staging-preview/index.html` and `deployments/staging-preview/worker.js` are the actual tested Staging artifacts, while `apps/web/src/App.tsx` and `apps/worker/src/index.ts` remain foundation scaffolds. The regular Vite build does not rebuild the deployed Staging UI. This mismatch must be resolved as a separate source-organization task before treating the scaffold build as validation of the deployed application.
-- The regression changes are local to the Staging deployment artifacts. They have not been deployed to Preview or Production as part of this check. Real inference remains blocked on Owner verification of the Workers AI account plan and remaining quota.
-[exit status 0]
+- Worker Preview Version 5 `e3b5071b-0db9-429a-8776-da8c9c0a4649` is active at 100% under deployment `be13e7db-b43d-4fdf-9df2-0059aac8a214`. Its retained bindings were verified after deployment. Health check returned HTTP 200 with `inference_on_health_check=false`; this did not invoke model inference.
+- Pages Preview deployment `9a70dbdd-b9c4-4101-ab47-2e32ffc13871` completed successfully and now owns the alias `https://staging.council-app-4c5.pages.dev/`. The live alias returned HTTP 200. Its inline ES module syntax passed Node parsing; the live app contains the same-turn retry, superseded-message filtering, and explicit Worker-default model option. The deployed config points to Staging Supabase project `vbtdyttdydqhumcolcqn` and the Preview Worker host, contains no Production Supabase project ref, and has no un-replaced Staging placeholders.
+- These deployment updates affect Preview only. Production Pages, Worker, and Supabase were not modified. No live Chat Stream inference was run. Real inference and Chat Stream persistence acceptance remain blocked until the Owner verifies the Workers AI account plan and remaining free Neurons allocation.
