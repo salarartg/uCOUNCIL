@@ -942,7 +942,7 @@ test("Staging UI Stop before persistence restores the draft and hides an inert R
     const body = new ReadableStream({
       start(c) {
         controller = c;
-        c.enqueue(encoder.encode('data: {"type":"delta","text":"unsaved partial"}\\n\\n'));
+        c.enqueue(encoder.encode('data: {"type":"delta","text":"unsaved partial"}\n\n'));
       },
     });
     init.signal.addEventListener("abort", () => {
