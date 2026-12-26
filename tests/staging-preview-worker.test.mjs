@@ -747,7 +747,7 @@ test("reads a valid private image attachment from its scoped Storage path and se
   }
 });
 
-function makeSyntheticChatHarness(html, fetchImpl, onRender = () => {}) {
+function makeSyntheticChatHarness(html, fetchImpl, onRender = () => {}, onLoadChatMessages = () => {}) {
   const S = {
     busy: false,
     active: { id: "synthetic-session", status: "completed" },
@@ -786,7 +786,7 @@ function makeSyntheticChatHarness(html, fetchImpl, onRender = () => {}) {
     () => onRender(S),
     "https://worker.synthetic.invalid",
     fetchImpl,
-    async () => { reads.chatMessages++; },
+    async () => { reads.chatMessages++; onLoadChatMessages(S); },
     async () => { reads.sessions++; },
     async () => { reads.idleChecks++; return true; },
     (message, isError) => notices.push({ message, isError }),
@@ -801,7 +801,7 @@ function makeSyntheticChatHarness(html, fetchImpl, onRender = () => {}) {
   return { S, send, stop, notices, reads };
 }
 
-test("Staging UI Stop aborts a synthetic active stream and clears unsaved partial output", async () => {
+test("Staging UI Stop reloads and labels the persisted incomplete assistant turn", async () => {
   const html = await readFile(resolve(root, "deployments/staging-preview/index.html"), "utf8");
   const fetchCalls = [];
   let streamController;
@@ -823,9 +823,17 @@ test("Staging UI Stop aborts a synthetic active stream and clears unsaved partia
     markFetchStarted();
     return new Response(body, { status: 200 });
   };
-  const harness = makeSyntheticChatHarness(html, fetchImpl, state => {
-    if (state.streamText === "synthetic partial") markPartialRendered();
-  });
+  const harness = makeSyntheticChatHarness(
+    html,
+    fetchImpl,
+    state => { if (state.streamText === "synthetic partial") markPartialRendered(); },
+    state => {
+      state.messages = [
+        { sender_type: "human", content: "Synthetic interruption scenario", metadata: { channel: "chat", role: "user", turn_id: "stable-stop-turn" } },
+        { sender_type: "director", content: "synthetic partial", metadata: { channel: "chat", role: "assistant", turn_id: "stable-stop-turn", incomplete: true, finish_reason: "cancelled" } },
+      ];
+    },
+  );
   const pending = harness.send("Synthetic interruption scenario", "stable-stop-turn");
   await fetchStarted;
   await partialRendered;
@@ -839,13 +847,24 @@ test("Staging UI Stop aborts a synthetic active stream and clears unsaved partia
   assert.equal(harness.S.abortController, null);
   assert.equal(harness.S.pending, null);
   assert.equal(harness.S.temp, null);
-  assert.equal(harness.S.streamText, "", "unsaved partial output must be cleared from the composer");
-  assert.equal(harness.S.error, "stoppedBeforePersist", "the UI must disclose that no user turn was persisted");
+  assert.equal(harness.S.streamText, "");
+  assert.equal(harness.S.error, null, "the persisted user turn should be reloaded, not reported as unsaved");
+  assert.equal(harness.S.messages.length, 2);
+  assert.equal(harness.S.messages[1].metadata.incomplete, true);
+  assert.equal(harness.S.messages[1].metadata.finish_reason, "cancelled");
   assert.equal(harness.reads.idleChecks, 1);
   assert.equal(harness.reads.chatMessages, 1);
   assert.equal(harness.reads.sessions, 1);
   assert.ok(harness.notices.some(item => item.message === "stopping"));
   assert.ok(harness.notices.some(item => item.message === "stopped"));
+
+  const bubble = makeUiFunction(html, "threadBubble", ["t", "esc"], [
+    key => key === "incompleteAnswer" ? "Incomplete or interrupted response" : key,
+    value => String(value),
+  ]);
+  const partialMarkup = bubble(harness.S.messages[1]);
+  assert.match(partialMarkup, /Incomplete or interrupted response/);
+  assert.match(partialMarkup, /synthetic partial/);
 });
 
 test("Staging UI retry resends the same turn_id after a synthetic stream interruption", async () => {
