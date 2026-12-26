@@ -229,7 +229,7 @@ test("cancels an active model stream and persists only an incomplete, retryable 
   const started = new Promise(resolve => { markStarted = resolve; });
   const { db, env, restore } = fixture(async () => new ReadableStream({
     start(controller) {
-      controller.enqueue(encoder.encode('data: {"response":"visible partial"}\\n\\n'));
+      controller.enqueue(encoder.encode('data: {"response":"visible partial"}\n\n'));
       markStarted();
     },
     cancel() { cancelled++; },
@@ -318,7 +318,7 @@ test("rejects invalid attachment batches before Storage, model invocation, or me
     let calls = 0;
     const { db, env, restore } = fixture(async () => { calls++; return successStream(); });
     try {
-      const response = await worker.fetch(request("invalid-" + scenario.name.replace(/\\W+/g, "-"), undefined, {
+      const response = await worker.fetch(request("invalid-" + scenario.name.replace(/\W+/g, "-"), undefined, {
         attachments: scenario.attachments,
       }), env);
       assert.equal(response.status, scenario.status, scenario.name);
