@@ -284,3 +284,17 @@ test("Staging UI retries the same turn and hides superseded assistant records", 
   assert.equal(scripts.length, 1, "expected one inline application script");
   assert.doesNotThrow(() => execFileSync(process.execPath, ["--check", "--input-type=module"], { input: scripts[0][1] }), "Staging UI inline JavaScript module must parse");
 });
+
+test("Staging UI dialogs and icon-only controls expose accessible semantics", async () => {
+  const html = await readFile(resolve(root, "deployments/staging-preview/index.html"), "utf8");
+  assert.ok(html.includes("function activateAccessibleModal(modal)"));
+  assert.ok(html.includes('dialog.setAttribute("role","dialog")'));
+  assert.ok(html.includes('dialog.setAttribute("aria-modal","true")'));
+  assert.ok(html.includes('document.addEventListener("keydown",onKeydown,true)'));
+  assert.ok(html.includes('if(e.key==="Escape")'));
+  assert.ok(html.includes('e.shiftKey&&'));
+  assert.ok(html.includes('aria-controls="sidebar"'));
+  assert.ok(html.includes('aria-expanded="false"'));
+  assert.ok(html.includes('data-rename=') && html.includes('data-delete=') && html.includes('aria-label='));
+  assert.ok(html.includes('aria-label="\'+t("openMenu")+\'"'));
+});
