@@ -223,6 +223,115 @@ test("rejects attachment path traversal before reading Storage or invoking the m
   }
 });
 
+test("cancels an active model stream and persists only an incomplete, retryable assistant record", async () => {
+  let markStarted;
+  let cancelled = 0;
+  const started = new Promise(resolve => { markStarted = resolve; });
+  const { db, env, restore } = fixture(async () => new ReadableStream({
+    start(controller) {
+      controller.enqueue(encoder.encode('data: {"response":"visible partial"}\\n\\n'));
+      markStarted();
+    },
+    cancel() { cancelled++; },
+  }));
+  const abort = new AbortController();
+  try {
+    const response = await worker.fetch(request("active-abort-turn", abort.signal), env);
+    assert.equal(response.status, 200);
+    const reader = response.body.getReader();
+    const first = await reader.read();
+    assert.equal(first.done, false);
+    assert.match(new TextDecoder().decode(first.value), /visible partial/);
+    await started;
+    abort.abort();
+    const ended = await reader.read();
+    assert.equal(ended.done, true);
+    assert.equal(cancelled, 1, "the active upstream model stream must be cancelled");
+    assert.equal(db.messages.filter(m => m.metadata?.role === "user").length, 1);
+    const assistant = db.messages.find(m => m.metadata?.role === "assistant");
+    assert.ok(assistant, "received partial output should be retained for audit");
+    assert.equal(assistant.content, "visible partial");
+    assert.equal(assistant.metadata.incomplete, true);
+    assert.equal(assistant.metadata.finish_reason, "cancelled");
+    assert.equal(db.session.status, "completed");
+  } finally {
+    restore();
+  }
+});
+
+test("rejects invalid attachment batches before Storage, model invocation, or message persistence", async () => {
+  const cases = [
+    {
+      name: "more than four attachments",
+      attachments: Array.from({ length: 5 }, (_, i) => ({
+        path: `workspace-qa-1/session-qa-1/file-${i}.txt`,
+        name: `file-${i}.txt`,
+        mime_type: "text/plain",
+        size: 1,
+        extracted_text: "safe test text",
+      })),
+      status: 413,
+    },
+    {
+      name: "unsupported image MIME type",
+      attachments: [{
+        path: "workspace-qa-1/session-qa-1/photo.heic",
+        name: "photo.heic",
+        mime_type: "image/heic",
+        size: 10,
+      }],
+      status: 415,
+    },
+    {
+      name: "oversized attachment",
+      attachments: [{
+        path: "workspace-qa-1/session-qa-1/large.txt",
+        name: "large.txt",
+        mime_type: "text/plain",
+        size: 5242881,
+      }],
+      status: 413,
+    },
+    {
+      name: "aggregate extracted text over limit",
+      attachments: [{
+        path: "workspace-qa-1/session-qa-1/oversized.txt",
+        name: "oversized.txt",
+        mime_type: "text/plain",
+        size: 100,
+        extracted_text: "x".repeat(40001),
+      }],
+      status: 413,
+    },
+    {
+      name: "attachment scoped to another session",
+      attachments: [{
+        path: "workspace-qa-1/session-qa-2/foreign.png",
+        name: "foreign.png",
+        mime_type: "image/png",
+        size: 10,
+      }],
+      status: 400,
+    },
+  ];
+  for (const scenario of cases) {
+    let calls = 0;
+    const { db, env, restore } = fixture(async () => { calls++; return successStream(); });
+    try {
+      const response = await worker.fetch(request("invalid-" + scenario.name.replace(/\\W+/g, "-"), undefined, {
+        attachments: scenario.attachments,
+      }), env);
+      assert.equal(response.status, scenario.status, scenario.name);
+      assert.equal(db.storageReads.length, 0, scenario.name + ": Storage must not be read");
+      assert.equal(calls, 0, scenario.name + ": model must not be invoked");
+      assert.equal(db.messages.length, 0, scenario.name + ": messages must not be persisted");
+      assert.equal(db.session.status, "completed", scenario.name + ": session must not be claimed");
+    } finally {
+      restore();
+    }
+  }
+});
+
 test("rejects requests without a bearer token before reading application data", async () => {
   let calls = 0;
   const { env, restore } = fixture(async () => { calls++; return successStream(); });
