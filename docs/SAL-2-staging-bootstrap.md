@@ -233,3 +233,15 @@ The Owner selected option 1 (temporary Staging stabilization). Until SAL-2 and S
 - No chat message was sent; no `council_sessions`, `debate_messages`, or other database rows were written or changed; no Worker inference or model call occurred. No Worker or Pages deployment was made. Production resources were not accessed or changed.
 - Attachment upload, signed-URL creation, download integrity and cleanup are now verified for the tested Staging path. SAL-3 remains incomplete pending authenticated live Chat Stream persistence/order, browser interruption during a real model stream, and end-to-end persisted-history acceptance. Real inference remains blocked until the Owner verifies the Cloudflare plan and remaining Workers AI allocation.
 - PR #1 remains Draft and unmerged; SAL-2 remains In Progress and SAL-3 remains incomplete.
+
+## Synthetic Chat UI Stop/Retry acceptance and incomplete-response labeling — 2026-12-26
+
+- The Staging chat UI now marks assistant records with metadata.incomplete=true, finish_reason=cancelled, or finish_reason=length using a localized Persian/English label. This prevents a cancelled or truncated partial answer from appearing as an ordinary complete Council response.
+- Added a synthetic Stop integration test around the actual UI sendTurn and stopTurn functions. It verifies the abort signal reaches the in-flight fetch, the client waits for session idle, reloads the persisted user turn and incomplete assistant record, clears transient streaming state, and renders the partial assistant record with an explicit incomplete label.
+- Added a synthetic retry integration test. After a mocked transport interruption, the pending turn retains its original turn_id; retry sends the same ID and user text, then clears pending/error state after a mocked successful completion.
+- The harness mocks the fetch response, Supabase auth/session/message reads and Worker endpoint; no request reaches the live Worker, no database writes or Storage operations occur, and no model inference is performed.
+- Local execution against the exact GitHub branch files: node --test tests/staging-preview-worker.test.mjs — 27/27 passed, 0 failures/cancellations.
+- GitHub Actions CI run #55 (51986073313) for head 64d59a3fc7d255859c5c14fc277326c8b750a7d8 completed successfully. Foundation TypeScript checks, Staging Worker syntax, synthetic Staging tests, and Foundation Vite build all passed.
+- Initial synthetic UI harness attempts exposed SSE delimiter and event-timing issues in the test fixtures; those fixtures were corrected. The final local run and CI #55 both pass.
+- Source and tests only; no Pages Preview or Worker deployment occurred. No Supabase data mutation, real inference, or Production access/change. PR #1 remains Draft and unmerged.
+- SAL-3 remains incomplete pending authenticated live Chat Stream persistence/order, interruption during an actual model stream, and end-to-end persisted-history acceptance. Real inference remains gated on Owner verification of Cloudflare plan/quota.
