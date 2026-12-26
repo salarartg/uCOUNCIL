@@ -11,4 +11,3 @@
     "test:staging-preview": "node --test tests/staging-preview-worker.test.mjs"
   }
 }
-[exit status 0]
