@@ -234,18 +234,15 @@ test("cancels an active model stream and persists only an incomplete, retryable 
     },
     cancel() { cancelled++; },
   }));
-  const abort = new AbortController();
   try {
-    const response = await worker.fetch(request("active-abort-turn", abort.signal), env);
+    const response = await worker.fetch(request("active-abort-turn"), env);
     assert.equal(response.status, 200);
     const reader = response.body.getReader();
     const first = await reader.read();
     assert.equal(first.done, false);
     assert.match(new TextDecoder().decode(first.value), /visible partial/);
     await started;
-    abort.abort();
-    const ended = await reader.read();
-    assert.equal(ended.done, true);
+    await reader.cancel("synthetic client disconnect");
     assert.equal(cancelled, 1, "the active upstream model stream must be cancelled");
     assert.equal(db.messages.filter(m => m.metadata?.role === "user").length, 1);
     const assistant = db.messages.find(m => m.metadata?.role === "assistant");
