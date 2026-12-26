@@ -462,3 +462,183 @@ test("Staging UI dialogs and icon-only controls expose accessible semantics", as
   assert.ok(html.includes('data-rename=') && html.includes('data-delete=') && html.includes('aria-label='));
   assert.ok(html.includes('aria-label="\'+t("openMenu")+\'"'));
 });
+
+
+function extractDeclaredFunction(source, name, isAsync = false) {
+  const marker = (isAsync ? "async " : "") + "function " + name + "(";
+  const start = source.indexOf(marker);
+  assert.notEqual(start, -1, "source function not found: " + name);
+  const open = source.indexOf("{", start);
+  let depth = 0, quote = null, escaped = false;
+  for (let i = open; i < source.length; i++) {
+    const ch = source[i];
+    if (quote) {
+      if (escaped) escaped = false;
+      else if (ch === "\\") escaped = true;
+      else if (ch === quote) quote = null;
+      continue;
+    }
+    if (ch === "'" || ch === '"' || ch === "`") { quote = ch; continue; }
+    if (ch === "{") depth++;
+    else if (ch === "}" && --depth === 0) return source.slice(start, i + 1);
+  }
+  throw new Error("Could not extract function body: " + name);
+}
+
+function makeUiFunction(source, name, params, dependencies, isAsync = false) {
+  const declaration = extractDeclaredFunction(source, name, isAsync);
+  return new Function(...params, declaration + "; return " + name + ";")(...dependencies);
+}
+
+function textFile(name, content, type = "text/plain") {
+  return { name, type, size: Buffer.byteLength(content), async text() { return content; } };
+}
+
+test("attachment preparation is atomic when one selected file is invalid", async () => {
+  const html = await readFile(resolve(root, "deployments/staging-preview/index.html"), "utf8");
+  const state = { attachments: [] };
+  let renders = 0;
+  const prepare = makeUiFunction(html, "prepareFiles", ["S", "t", "extractPdfText", "renderAttachmentList"], [
+    state, key => key, async () => "", () => { renders++; },
+  ], true);
+  await assert.rejects(
+    prepare([textFile("valid.txt", "valid content"), { name: "bad.heic", type: "image/heic", size: 10 }]),
+    /unsupportedFile/,
+  );
+  assert.equal(state.attachments.length, 0, "a rejected batch must not leave earlier files selected");
+  assert.equal(renders, 0, "the attachment UI must not render a partial batch");
+});
+
+test("attachment preparation enforces the aggregate 40,000-character extraction limit atomically", async () => {
+  const html = await readFile(resolve(root, "deployments/staging-preview/index.html"), "utf8");
+  const existing = { name: "existing.txt", mime_type: "text/plain", size: 12000, extracted_text: "e".repeat(12000) };
+  const state = { attachments: [existing] };
+  const prepare = makeUiFunction(html, "prepareFiles", ["S", "t", "extractPdfText", "renderAttachmentList"], [
+    state, key => key, async () => "", () => {},
+  ], true);
+  await assert.rejects(
+    prepare([textFile("a.txt", "a".repeat(10000)), textFile("b.txt", "b".repeat(10000)), textFile("c.txt", "c".repeat(10000))]),
+    /attachmentTextTooLarge/,
+  );
+  assert.equal(state.attachments.length, 1, "the previously selected file must remain untouched");
+  assert.equal(state.attachments[0], existing);
+});
+
+test("attachment preparation accepts a valid batch up to the aggregate text limit", async () => {
+  const html = await readFile(resolve(root, "deployments/staging-preview/index.html"), "utf8");
+  const state = { attachments: [] };
+  let renders = 0;
+  const prepare = makeUiFunction(html, "prepareFiles", ["S", "t", "extractPdfText", "renderAttachmentList"], [
+    state, key => key, async () => "", () => { renders++; },
+  ], true);
+  await prepare([
+    textFile("a.txt", "a".repeat(12000)),
+    textFile("b.txt", "b".repeat(12000)),
+    textFile("c.txt", "c".repeat(12000)),
+    textFile("d.txt", "d".repeat(4000)),
+  ]);
+  assert.equal(state.attachments.length, 4);
+  assert.equal(state.attachments.reduce((sum, item) => sum + item.extracted_text.length, 0), 40000);
+  assert.equal(renders, 1);
+});
+
+test("attachment chip removal updates in-memory state and rerenders", async () => {
+  const html = await readFile(resolve(root, "deployments/staging-preview/index.html"), "utf8");
+  const state = { attachments: [
+    { name: "one.txt", mime_type: "text/plain" },
+    { name: "two.txt", mime_type: "text/plain" },
+  ] };
+  const buttons = [];
+  const element = {
+    innerHTML: "",
+    querySelectorAll() {
+      buttons.length = 0;
+      for (let i = 0; i < state.attachments.length; i++) buttons.push({ dataset: { removeFile: String(i) }, onclick: null });
+      return buttons;
+    },
+  };
+  const render = makeUiFunction(html, "renderAttachmentList", ["S", "$", "esc"], [
+    state, selector => selector === "#attachmentList" ? element : null, value => String(value),
+  ]);
+  render();
+  assert.equal(buttons.length, 2);
+  buttons[1].onclick();
+  assert.deepEqual(state.attachments.map(item => item.name), ["one.txt"]);
+  assert.match(element.innerHTML, /one\.txt/);
+  assert.doesNotMatch(element.innerHTML, /two\.txt/);
+});
+
+test("attachment upload scopes object keys to the current workspace and session", async () => {
+  const html = await readFile(resolve(root, "deployments/staging-preview/index.html"), "utf8");
+  const calls = [];
+  const state = { workspace: { id: "workspace-qa" }, attachments: [
+    { file: { marker: 1 }, name: "report final?.txt", mime_type: "text/plain", size: 12, extracted_text: "report" },
+  ] };
+  const sb = { storage: { from(bucket) {
+    assert.equal(bucket, "council-attachments");
+    return {
+      async upload(path, file, options) { calls.push({ path, file, options }); return { data: { path }, error: null }; },
+      async remove(paths) { calls.push({ remove: paths }); return { error: null }; },
+    };
+  } } };
+  const upload = makeUiFunction(html, "uploadPendingAttachments", ["S", "sb", "t", "crypto", "DOMException"], [
+    state, sb, key => key, { randomUUID: () => "synthetic-uuid" }, DOMException,
+  ], true);
+  const result = await upload("session-qa", new AbortController().signal);
+  assert.equal(calls.length, 1);
+  assert.match(calls[0].path, /^workspace-qa\/session-qa\/synthetic-uuid_report_final_\.txt$/);
+  assert.equal(calls[0].file, state.attachments[0].file);
+  assert.equal(calls[0].options.contentType, "text/plain");
+  assert.equal(calls[0].options.upsert, false);
+  assert.equal(result[0].path, calls[0].path);
+  assert.equal(result[0].name, "report final?.txt");
+  assert.equal("file" in result[0], false, "only attachment metadata should be sent to the Worker");
+});
+
+test("attachment upload rolls back already-uploaded objects when a later upload fails", async () => {
+  const html = await readFile(resolve(root, "deployments/staging-preview/index.html"), "utf8");
+  const uploaded = [], removed = [];
+  let count = 0;
+  const state = { workspace: { id: "workspace-qa" }, attachments: [
+    { file: {}, name: "one.txt", mime_type: "text/plain", size: 1, extracted_text: "" },
+    { file: {}, name: "two.txt", mime_type: "text/plain", size: 1, extracted_text: "" },
+  ] };
+  const sb = { storage: { from() {
+    return {
+      async upload(path) { count++; if (count === 2) return { error: new Error("synthetic storage failure") }; uploaded.push(path); return { error: null }; },
+      async remove(paths) { removed.push(...paths); return { error: null }; },
+    };
+  } } };
+  const upload = makeUiFunction(html, "uploadPendingAttachments", ["S", "sb", "t", "crypto", "DOMException"], [
+    state, sb, key => key, { randomUUID: (() => { let n = 0; return () => "id-" + (++n); })() }, DOMException,
+  ], true);
+  await assert.rejects(upload("session-qa", new AbortController().signal), /uploadFailed/);
+  assert.equal(uploaded.length, 1);
+  assert.deepEqual(removed, uploaded, "partial uploads must be removed when the batch fails");
+});
+
+test("attachment upload cancels and cleans up a just-uploaded object when the signal aborts", async () => {
+  const html = await readFile(resolve(root, "deployments/staging-preview/index.html"), "utf8");
+  const removed = [];
+  const controller = new AbortController();
+  const state = { workspace: { id: "workspace-qa" }, attachments: [
+    { file: {}, name: "cancel.txt", mime_type: "text/plain", size: 1, extracted_text: "" },
+  ] };
+  const sb = { storage: { from() {
+    return {
+      async upload() { controller.abort(); return { error: null }; },
+      async remove(paths) { removed.push(...paths); return { error: null }; },
+    };
+  } } };
+  const upload = makeUiFunction(html, "uploadPendingAttachments", ["S", "sb", "t", "crypto", "DOMException"], [
+    state, sb, key => key, { randomUUID: () => "cancel-id" }, DOMException,
+  ], true);
+  await assert.rejects(upload("session-qa", controller.signal), error => error.name === "AbortError");
+  assert.deepEqual(removed, ["workspace-qa/session-qa/cancel-id_cancel.txt"]);
+});
+
+test("attachment file input clears its value after selection so the same file can be selected again", async () => {
+  const html = await readFile(resolve(root, "deployments/staging-preview/index.html"), "utf8");
+  assert.match(html, /\$\("#fileInput"\)\.onchange=async e=>\{try\{await prepareFiles\(Array\.from\(e\.target\.files\|\|\[\]\)\)\}catch\(x\)\{toast\(x\.message\|\|String\(x\),true\)\}e\.target\.value=""\}/);
+  assert.match(html, /id="fileInput" type="file" hidden multiple accept="image\/jpeg,image\/png,image\/webp,application\/pdf,text\/plain,text\/markdown,text\/csv,application\/json,text\/html,text\/xml"/);
+});
