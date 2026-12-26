@@ -83,3 +83,17 @@ The Owner selected option 1 (temporary Staging stabilization). Until SAL-2 and S
 - `npm run test:staging-preview`: 8/8 pass.
 - `npm run build:foundation`: pass.
 - `git diff --check`: pass.
+
+
+## Staging modal and navigation accessibility remediation — 2026-12-26
+
+- Added shared `activateAccessibleModal` behavior to the Settings, New Workspace, and New Project modal flows.
+- Each modal now exposes `role="dialog"`, `aria-modal="true"`, and `aria-labelledby` tied to its heading. The close control receives a localized accessible name.
+- Opening a modal moves focus to its first interactive control. Tab and Shift+Tab wrap within the modal. Escape closes it, removes its keyboard listener, and restores focus to the invoking control when it remains connected.
+- History rename/delete controls now include localized names containing the conversation title. New Project and mobile navigation controls have descriptive localized names. The mobile menu also exposes `aria-controls` and updates `aria-expanded` and its label when toggled or dismissed.
+- The synthetic Staging Preview suite now passes 9/9, including static regression assertions for dialog semantics, keyboard handling and accessible control labels.
+- An isolated headless-browser harness exercised the modal helper: dialog role/aria-modal/title association, close label, initial focus, forward/reverse Tab wrapping, Escape dismissal, and focus restoration all passed. This harness tested the source helper in a separate blank browser context; it was not a test of a newly deployed Staging UI.
+- Local verification passed: Foundation TypeScript checks, Staging Worker syntax check, 9/9 synthetic tests, Foundation Vite build, and `git diff --check`.
+- GitHub Actions CI run #25 for head `cd4e86a059591f90486eb15eb9574902d51ddcf8` completed successfully. Foundation checks/build, Staging Worker syntax, and synthetic regression steps all passed.
+- The HTML source update is committed to PR #1 only. No Pages Preview deployment, Worker deployment/version update, Supabase operation, CRUD, or inference was performed. Production remains unchanged.
+- Remaining acceptance: verify the integrated modal behavior after an explicitly approved Staging Preview deployment; the deployed Staging UI still has the prior version until a Preview deployment is made. SAL-3 remains incomplete.
