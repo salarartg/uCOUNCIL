@@ -294,13 +294,13 @@ test("rejects invalid attachment batches before Storage, model invocation, or me
     },
     {
       name: "aggregate extracted text over limit",
-      attachments: [{
-        path: "workspace-qa-1/session-qa-1/oversized.txt",
-        name: "oversized.txt",
+      attachments: Array.from({ length: 4 }, (_, i) => ({
+        path: `workspace-qa-1/session-qa-1/oversized-${i}.txt`,
+        name: `oversized-${i}.txt`,
         mime_type: "text/plain",
         size: 100,
-        extracted_text: "x".repeat(40001),
-      }],
+        extracted_text: "x".repeat(12000),
+      })),
       status: 413,
     },
     {
