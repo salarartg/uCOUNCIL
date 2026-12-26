@@ -192,3 +192,11 @@ The Owner selected option 1 (temporary Staging stabilization). Until SAL-2 and S
 - Live browser acceptance on the new canonical alias: selected a small `.txt` file and confirmed its attachment chip appeared; verified the remove control is announced as `حذف پیوست`; removed it; selected the same file again successfully (file input reset/reselection); then selected four text files totaling 48,000 extracted characters. The UI displayed the localized 40,000-character limit error and no partial attachment chips remained, confirming atomic batch rejection.
 - The Send control was never activated. No file upload, signed URL generation, Storage write/read, message persistence, database mutation, or model inference occurred. Temporary local QA files were deleted. The Staging workspace selection and conversation history remain unchanged.
 - CI #39 for the UI/test source (`f7664230abd47ac5bceef59e06547b2355bb69ca`) passed 21/21 synthetic tests. CI #41 for documentation head `16cee5891630ff8de1e69bdccfdad2b9f26cf5aa` also passed all steps. SAL-3 remains incomplete pending live send/upload/read-back/signed-URL, authenticated stream/persistence, real active-stream interruption, and end-to-end history acceptance. Real inference remains blocked on Owner verification of Cloudflare plan/quota. PR #1 remains Draft and unmerged; SAL-2 remains In Progress.
+
+
+### Exact 40,000-character live boundary check — 2026-12-26
+
+- On the deployed canonical Staging alias, selected four text files with extracted text lengths of 12,000 + 12,000 + 12,000 + 4,000 characters. All four attachment chips appeared, confirming the exact 40,000-character boundary is accepted in the live UI.
+- Removed all four chips and verified the composer returned to zero attachments. Combined with the prior 48,000-character rejection test, both sides of the UI limit are now verified live.
+- No Send action was taken; no upload, Storage operation, signed URL, DB/message write, or inference occurred. The temporary boundary test directory was deleted. Workspace and existing history remained unchanged.
+- GitHub Actions CI run #42 (`51983175291`) for docs head `4d12df5fabf945c255b11e86f951e78c0649717c` completed successfully: Foundation TypeScript, Worker syntax, synthetic suite 21/21, and Foundation build all passed.
