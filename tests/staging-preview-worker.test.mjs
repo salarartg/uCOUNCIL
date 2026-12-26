@@ -814,7 +814,7 @@ test("Staging UI Stop reloads and labels the persisted incomplete assistant turn
     const body = new ReadableStream({
       start(controller) {
         streamController = controller;
-        controller.enqueue(encoder.encode('data: {"type":"delta","text":"synthetic partial"}\\n\\n'));
+        controller.enqueue(encoder.encode('data: {"type":"delta","text":"synthetic partial"}\n\n'));
       },
     });
     init.signal.addEventListener("abort", () => {
@@ -877,7 +877,7 @@ test("Staging UI retry resends the same turn_id after a synthetic stream interru
     if (calls === 1) {
       const body = new ReadableStream({
         start(controller) {
-          controller.enqueue(encoder.encode('data: {"type":"delta","text":"partial output"}\\n\\n'));
+          controller.enqueue(encoder.encode('data: {"type":"delta","text":"partial output"}\n\n'));
           controller.error(new Error("synthetic transport interruption"));
         },
       });
@@ -885,8 +885,8 @@ test("Staging UI retry resends the same turn_id after a synthetic stream interru
     }
     const body = new ReadableStream({
       start(controller) {
-        controller.enqueue(encoder.encode('data: {"type":"delta","text":"recovered output"}\\n\\n'));
-        controller.enqueue(encoder.encode('data: {"type":"done","finish_reason":"stop","incomplete":false}\\n\\n'));
+        controller.enqueue(encoder.encode('data: {"type":"delta","text":"recovered output"}\n\n'));
+        controller.enqueue(encoder.encode('data: {"type":"done","finish_reason":"stop","incomplete":false}\n\n'));
         controller.close();
       },
     });
