@@ -202,3 +202,12 @@ The Owner selected option 1 (temporary Staging stabilization). Until SAL-2 and S
 - GitHub Actions CI run #42 (`51983175291`) for docs head `4d12df5fabf945c255b11e86f951e78c0649717c` completed successfully: Foundation TypeScript, Worker syntax, synthetic suite 21/21, and Foundation build all passed.
 
 - Follow-up documentation head `d476a046e7d3f74c747e59629c93c151f8fae8e5` passed GitHub Actions CI run #43 (`51983315138`): Foundation TypeScript, Worker syntax, synthetic Staging tests (21/21), and Foundation build all passed. Documentation-only follow-up; no runtime change.
+
+
+## Signed attachment-download behavior tests — 2026-12-26
+
+- Added two synthetic UI-function tests for `openAttachment`: successful signed URL creation requests a 300-second expiry and opens the URL in a new tab with `noopener,noreferrer`; signed URL creation errors are surfaced through the localized toast and do not open a window.
+- These tests use an in-memory Storage mock only; they do not create a real signed URL or access live Storage.
+- GitHub Actions CI run #45 (`51983458945`) for head `bf8eca13e3ded330c64b88c8467417f2b319aac9` completed successfully: **23/23 synthetic tests**, 0 failures/cancellations; Foundation TypeScript, Staging Worker syntax and Foundation build all passed.
+- Earlier live Staging Preview test confirmed TXT selection/reselection, accessible attachment removal, rejection of a 48,000-character selection without partial state, and acceptance of exactly 40,000 characters. Send was not clicked; no Storage operation or inference occurred.
+- SAL-3 remains incomplete pending actual upload/download with signed URL read-back, authenticated Chat Stream persistence, active model-stream interruption, and end-to-end history. PR #1 remains Draft and unmerged.
