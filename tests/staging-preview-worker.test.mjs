@@ -154,7 +154,7 @@ test("consecutive turns preserve chronological user/assistant history in the nex
   let secondPrompt = "";
   const { db, env, restore } = fixture(async (_model, input) => {
     calls++;
-    if (calls === 2) secondPrompt = input.messages[1].content;
+    if (calls === 2) { const content = input.messages[1].content; secondPrompt = Array.isArray(content) ? content.map(part => part.text || "").join("\\n") : String(content); }
     return successStream(calls === 1 ? "answer to turn one" : "answer to turn two");
   });
   try {
