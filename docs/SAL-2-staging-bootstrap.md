@@ -63,3 +63,23 @@ This change applies only to the existing Cloudflare Pages Preview artifact and t
 - The source/build mismatch is confirmed and quantified: the deploy bundle remains separate from the foundation scaffold. The Vite build and TypeScript checks do not constitute validation of the deployed UI or Preview Worker. No source-of-truth consolidation was made.
 - No real message was submitted, no authenticated CRUD was performed in this follow-up, and no model inference was invoked. Plan/quota confirmation remains an Owner gate. Production Pages, Worker, and Supabase were not changed.
 - SAL-2 remains In Progress; SAL-3 remains incomplete/Backlog. PR #1 remains open, Draft, and unmerged.
+
+
+## Approved interim source-of-truth and CI boundary — 2026-12-26
+
+The Owner selected option 1 (temporary Staging stabilization). Until SAL-2 and SAL-3 are closed:
+
+- `deployments/staging-preview/index.html` and `deployments/staging-preview/worker.js` are the operational Staging source artifacts.
+- `apps/web/` and `apps/worker/` remain independent Foundation scaffolds. `npm run build:foundation` and `npm run typecheck:foundation` explicitly label their scope.
+- CI now separates Foundation TypeScript checks and Vite build from Staging Worker syntax validation and the 8-test synthetic Staging Preview suite.
+- Existing `build` and `typecheck` aliases remain for compatibility and delegate to their explicit Foundation targets.
+- No deployment artifact, Worker version, Pages deployment, Supabase resource, or Production service was changed by this documentation/CI update.
+- A future consolidation is deferred until after the acceptance gates and must be proposed separately with behavior parity tests, rollback, and explicit Owner approval.
+
+### Local verification for this CI boundary
+
+- `npm run typecheck:foundation`: pass.
+- `node --check deployments/staging-preview/worker.js`: pass.
+- `npm run test:staging-preview`: 8/8 pass.
+- `npm run build:foundation`: pass.
+- `git diff --check`: pass.
