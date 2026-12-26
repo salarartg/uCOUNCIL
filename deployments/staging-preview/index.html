@@ -1,0 +1,245 @@
+<!DOCTYPE html><html lang="fa" dir="rtl"><head><meta http-equiv="Content-Type" content="text/html; charset=UTF-8"><style rel="stylesheet" type="text/css">@charset "utf-8";
+
+:root { color-scheme: dark; --bg: #0b1020; --side: #101827; --panel: #141f32; --panel2: #1a2940; --line: #263650; --text: #edf3fb; --muted: #91a2bb; --blue: #91baff; --violet: #b7a5ff; --good: #6ed9b4; --bad: #ff9098; font-family: Vazirmatn, "DM Sans", sans-serif; }
+
+* { box-sizing: border-box; }
+
+body { margin: 0px; background: var(--bg); color: var(--text); min-height: 100dvh; }
+
+button, input, textarea, select { font: inherit; }
+
+button { cursor: pointer; }
+
+button:disabled { opacity: 0.48; cursor: default; }
+
+.hidden { display: none !important; }
+
+.muted { color: var(--muted); }
+
+.small { font-size: 12px; }
+
+.mono { font-family: "DM Sans", sans-serif; }
+
+.btn { border: 1px solid var(--line); border-radius: 12px; background: var(--panel2); color: var(--text); padding: 10px 13px; }
+
+.btn.primary { background: linear-gradient(135deg,var(--blue),var(--violet)); color: rgb(16, 24, 39); border: 0px; font-weight: 800; }
+
+.btn.ghost { background: none; }
+
+.btn.danger { color: rgb(255, 180, 187); border-color: rgb(113, 62, 75); }
+
+input, textarea, select { width: 100%; background: rgb(13, 23, 41); color: var(--text); border: 1px solid var(--line); border-radius: 12px; padding: 12px; outline: none; min-width: 0px; }
+
+input:focus, textarea:focus, select:focus { border-color: var(--blue); box-shadow: rgba(145, 186, 255, 0.133) 0px 0px 0px 3px; }
+
+#root { min-height: 100dvh; }
+
+.app { display: grid; grid-template-columns: 286px minmax(0px, 1fr); min-height: 100dvh; }
+
+.sidebar { background: var(--side); border-inline-end: 1px solid var(--line); padding: 17px 14px; display: flex; flex-direction: column; gap: 13px; min-width: 0px; }
+
+.brand { display: flex; align-items: center; gap: 11px; padding: 5px 4px; }
+
+.logo { width: 38px; height: 38px; border-radius: 13px; background: linear-gradient(135deg,var(--blue),var(--violet)); color: rgb(16, 24, 39); display: grid; place-items: center; font-weight: 900; font-family: "DM Sans"; font-size: 19px; }
+
+.brand b { font: 800 15px "DM Sans"; letter-spacing: 0.16em; }
+
+.brand small { display: block; color: var(--muted); font-size: 10px; margin-top: 3px; }
+
+.workspace-select { padding: 10px; }
+
+.new-chat { width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px; }
+
+.side-label { font-size: 10px; letter-spacing: 0.12em; color: var(--muted); padding: 5px 7px; }
+
+.history { display: flex; flex-direction: column; gap: 4px; overflow-y: auto; flex: 1 1 0%; min-height: 100px; }
+
+.history-item { width: 100%; text-align: start; padding: 10px; border: 1px solid transparent; background: none; border-radius: 11px; color: var(--text); }
+
+.history-item:hover, .history-item.active { background: rgb(27, 42, 66); border-color: rgb(44, 66, 98); }
+
+.history-item strong { display: block; font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.history-item small { display: block; color: var(--muted); font-size: 10px; margin-top: 4px; }
+
+.side-footer { border-top: 1px solid var(--line); padding-top: 11px; display: grid; gap: 6px; }
+
+.footer-row { display: flex; gap: 7px; }
+
+.footer-row .btn { flex: 1 1 0%; font-size: 11px; padding: 9px 7px; }
+
+.main { display: flex; flex-direction: column; min-width: 0px; min-height: 100dvh; position: relative; }
+
+.topbar { height: 64px; flex: 0 0 64px; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 0px 22px; border-bottom: 1px solid var(--line); background: rgba(13, 21, 37, 0.867); backdrop-filter: blur(14px); position: sticky; top: 0px; z-index: 10; }
+
+.top-title { min-width: 0px; }
+
+.top-title strong { display: block; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.top-title small { display: block; color: var(--muted); font-size: 10px; margin-top: 2px; }
+
+.top-actions { display: flex; align-items: center; gap: 7px; }
+
+.top-actions .btn { padding: 8px 10px; font-size: 11px; }
+
+.panel-chips { display: flex; gap: 5px; flex-wrap: wrap; max-width: 40vw; justify-content: flex-end; }
+
+.chip { font-size: 10px; padding: 4px 8px; border: 1px solid rgb(49, 73, 107); color: rgb(200, 217, 241); background: rgb(23, 39, 65); border-radius: 99px; white-space: nowrap; }
+
+.thread { width: min(900px, 100%); margin: 0px auto; flex: 1 1 0%; overflow-y: auto; padding: 30px 24px 190px; scroll-behavior: smooth; }
+
+.welcome { min-height: 52vh; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 36px 8px; }
+
+.welcome-mark { width: 62px; height: 62px; border-radius: 22px; background: linear-gradient(135deg, rgb(145, 186, 255), rgb(183, 165, 255)); color: rgb(13, 22, 38); display: grid; place-items: center; font-size: 30px; font-weight: 900; margin-bottom: 20px; }
+
+.welcome h1 { font-size: clamp(23px, 3vw, 34px); margin: 0px 0px 9px; }
+
+.welcome p { max-width: 590px; color: var(--muted); font-size: 13px; line-height: 2; margin: 0px; }
+
+.welcome-note { margin-top: 22px; border: 1px solid var(--line); background: rgb(19, 31, 50); padding: 10px 14px; border-radius: 12px; color: rgb(174, 191, 218); font-size: 11px; max-width: 600px; line-height: 1.9; }
+
+.root-anchor { border: 1px solid rgb(44, 66, 98); background: rgb(18, 31, 52); border-radius: 14px; padding: 12px 15px; margin: 0px 0px 22px; }
+
+.root-anchor small { color: var(--blue); font-size: 9px; letter-spacing: 0.08em; font-weight: 800; }
+
+.root-anchor p { margin: 5px 0px 0px; font-size: 12px; line-height: 1.8; color: rgb(196, 210, 230); white-space: pre-wrap; }
+
+.message { display: grid; grid-template-columns: 34px minmax(0px, 1fr); gap: 11px; margin: 21px 0px; align-items: start; }
+
+.message.user { grid-template-columns: minmax(0px, 1fr) 34px; }
+
+.avatar { width: 32px; height: 32px; border-radius: 11px; background: rgb(33, 52, 81); display: grid; place-items: center; color: rgb(217, 231, 250); font-size: 12px; font-weight: 800; }
+
+.message.user .avatar { grid-area: 1 / 2; background: rgb(65, 54, 95); color: rgb(230, 223, 255); }
+
+.message-body { min-width: 0px; }
+
+.message.user .message-body { grid-area: 1 / 1; text-align: start; }
+
+.message-meta { font-size: 10px; color: var(--muted); margin: 0px 0px 7px; }
+
+.message.user .message-meta { text-align: end; }
+
+.bubble { font-size: 13px; line-height: 2; overflow-wrap: anywhere; white-space: pre-wrap; }
+
+.message.user .bubble { background: rgb(24, 40, 66); border: 1px solid rgb(45, 69, 104); border-radius: 16px 16px 5px; padding: 12px 15px; display: inline-block; max-width: 100%; }
+
+.message.assistant .bubble { padding: 0px 1px; }
+
+.bubble strong { color: rgb(245, 248, 255); }
+
+.message-error { border: 1px solid rgb(123, 65, 76); background: rgb(42, 23, 32); border-radius: 12px; padding: 12px; color: rgb(255, 195, 200); font-size: 11px; line-height: 1.8; margin: 14px 0px; }
+
+.thinking { display: flex; gap: 7px; align-items: center; color: var(--muted); font-size: 11px; padding: 10px 0px; }
+
+.dots { display: inline-flex; gap: 3px; }
+
+.dots i { width: 5px; height: 5px; border-radius: 50%; background: var(--blue); animation: 0.9s ease 0s infinite alternate none running pulse; }
+
+.dots i:nth-child(2) { animation-delay: 0.2s; }
+
+.dots i:nth-child(3) { animation-delay: 0.4s; }
+
+@keyframes pulse { 
+  100% { opacity: 0.2; transform: translateY(-3px); }
+}
+
+.composer-wrap { position: sticky; bottom: 0px; z-index: 8; padding: 15px 20px calc(16px + env(safe-area-inset-bottom)); background: linear-gradient(0deg,var(--bg) 70%,#0b102000); margin-top: -125px; }
+
+.composer { width: min(850px, 100%); margin: auto; background: rgb(19, 31, 50); border: 1px solid rgb(52, 72, 102); border-radius: 20px; padding: 10px 12px 9px; box-shadow: rgba(0, 0, 0, 0.467) 0px 15px 45px; }
+
+.composer textarea { border: 0px; box-shadow: none; background: none; resize: none; min-height: 48px; max-height: 180px; padding: 8px 7px; font-size: 13px; line-height: 1.8; }
+
+.composer textarea:focus { box-shadow: none; }
+
+.composer-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 3px 3px 1px; }
+
+.compose-meta { font-size: 10px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.send-btn { border: 0px; border-radius: 11px; background: linear-gradient(135deg,var(--blue),var(--violet)); color: rgb(17, 24, 39); font-weight: 900; width: 39px; height: 37px; font-size: 18px; }
+
+.subnote { text-align: center; color: rgb(113, 131, 156); font-size: 9px; margin-top: 8px; }
+
+.empty-chat { padding: 45px 12px; text-align: center; color: var(--muted); font-size: 12px; line-height: 2; }
+
+.modal-bg { position: fixed; inset: 0px; background: rgba(3, 7, 18, 0.79); z-index: 50; display: grid; place-items: center; padding: 14px; }
+
+.modal { width: min(620px, 100%); max-height: 90dvh; overflow: auto; background: rgb(19, 31, 50); border: 1px solid rgb(52, 72, 102); border-radius: 20px; padding: 18px; box-shadow: rgba(0, 0, 0, 0.6) 0px 24px 90px; }
+
+.modal-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 16px; }
+
+.modal-head h2 { font-size: 17px; margin: 0px; }
+
+.field { display: grid; gap: 6px; margin: 13px 0px; font-size: 11px; color: rgb(199, 213, 231); }
+
+.specialist-list { display: grid; grid-template-columns: repeat(2, minmax(0px, 1fr)); gap: 8px; margin: 12px 0px; }
+
+.specialist-choice { border: 1px solid var(--line); background: rgb(14, 25, 43); border-radius: 13px; padding: 10px; display: flex; gap: 9px; align-items: flex-start; min-width: 0px; }
+
+.specialist-choice input { width: auto; margin-top: 4px; accent-color: rgb(145, 186, 255); }
+
+.specialist-choice strong {
+[... 51069 bytes omitted ...]
+class="field">'+t("provider")+'<select id="providerSelect"><option value="cloudflare">Cloudflare Workers AI</option><option value="openai">OpenAI</option><option value="openrouter">OpenRouter</option><option value="anthropic">Anthropic</option><option value="google">Google AI</option><option value="groq">Groq</option></select></label><label class="field">'+t("modelId")+'<input id="modelId" maxlength="180"></label><button class="btn primary" id="addModel" type="button">'+t("registerModel")+'</button><small>'+t("providerNote")+'</small></details><details><summary>'+t("taxonomy")+' · '+S.specialties.filter(x=>!x.parent_specialty_id).length+' / '+S.specialties.filter(x=>x.parent_specialty_id).length+'</summary><input id="taxSearch" placeholder="'+t("searchTaxonomy")+'">'+S.specialties.filter(x=>!x.parent_specialty_id).map(p=>'<details class="taxonomy-group"><summary>'+esc(p.name)+'</summary><p>'+esc(p.description)+'</p><small>'+S.specialties.filter(c=>c.parent_specialty_id===p.id).map(c=>esc(c.name)).join(" · ")+'</small></details>').join("")+'</details><details><summary>'+t("exportData")+'</summary><button class="btn" id="exportJson">'+t("exportJson")+'</button></details><details><summary>'+t("addSpecialty")+'</summary><label class="field">'+t("specialtyNameFa")+'<input id="customNameFa"></label><label class="field">'+t("specialtyNameEn")+'<input id="customNameEn"></label><label class="field">'+t("specialtyDescFa")+'<textarea id="customDescFa"></textarea></label><label class="field">'+t("specialtyDescEn")+'<textarea id="customDescEn"></textarea></label><button class="btn primary" id="createSpecialty">'+t("createSpecialty")+'</button></details><p class="small muted">'+t("mode")+'</p><div class="modal-actions"><button class="btn ghost" id="cancelSettings">'+t("cancel")+'</button><button class="btn primary" id="saveSettings">'+t("save")+'</button></div></section>';
+ root.append(modal);$("#responseLang").value=S.prefs.response_language;
+ const close=()=>modal.remove();$("#closeSettings").onclick=close;$("#cancelSettings").onclick=close;
+ $("#exportJson").onclick=()=>exportWorkspaceData().catch(e=>toast(e.message,true));
+ $("#addModel").onclick=async()=>{const provider=$("#providerSelect").value,name=$("#modelId").value.trim();if(!name){toast(t("modelIdRequired"),true);return}const key=(provider+"-"+name).toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,115);const r=await sb.from("council_models").insert({workspace_id:S.workspace.id,model_key:key,provider,model_name:name,capabilities:["chat","analysis"],is_enabled:true,configuration:provider==="cloudflare"?{runtime:"Cloudflare Workers AI",execution_status:"available"}:{execution_status:"requires_server_adapter_and_secret"}});if(r.error){toast(r.error.message,true);return}await loadData();toast(t("modelRegistered"),false);close();openSettings()};
+ $("#createSpecialty").onclick=async()=>{const fa=$("#customNameFa").value.trim(),en=$("#customNameEn").value.trim();if(!fa||!en){toast(t("specialtyNamesRequired"),true);return}const key=en.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,42)+"-"+crypto.randomUUID().slice(0,8),desc=[$("#customDescFa").value.trim(),$("#customDescEn").value.trim()].filter(Boolean).join(" | "),sp=await sb.from("council_specialties").insert({workspace_id:S.workspace.id,specialty_key:key,name:fa,description:desc}).select("id").single();if(sp.error){toast(sp.error.message,true);return}const m=await sb.from("council_members").insert({workspace_id:S.workspace.id,member_key:key,display_name:fa,member_type:"specialist",description:desc,system_instruction:"You are the specialist in "+en+". Define terms, distinguish evidence from interpretation, assess uncertainty and counterarguments.",configuration:{name_fa:fa,name_en:en,thinking_depth:5,strictness:5,weight:5},is_enabled:true,created_by:S.user.id}).select("id").single();if(m.error){toast(m.error.message,true);return}await sb.from("council_member_specialties").insert({workspace_id:S.workspace.id,member_id:m.data.id,specialty_id:sp.data.id,proficiency:"primary",notes:"Custom specialist"});await loadData();toast(t("specialtyCreated"),false);close();openSettings()};
+ $("#saveSettings").onclick=async()=>{const keys=[...modal.querySelectorAll('input[name="specialist"]:checked')].map(x=>x.value);if(!keys.length||keys.length>6){toast(keys.length?t("maxSpecialists"):t("selectOne"),true);return}const sp={...(S.prefs.specialist_policies||{})};modal.querySelectorAll("[data-policy]").forEach(x=>{sp[x.dataset.member]={...(sp[x.dataset.member]||{}),[x.dataset.policy]:Number(x.value)}});const sw={...(director.specialty_weights||{})};modal.querySelectorAll("[data-director-weight]").forEach(x=>sw[x.dataset.directorWeight]=Number(x.value));const dp={thinking_depth:Number($("#directorDepth").value),strictness:Number($("#directorStrictness").value),specialty_weights:sw};S.prefs={...S.prefs,selected_member_keys:keys,response_language:$("#responseLang").value,model_key:$("#modelSelect").value,specialist_policies:sp,director_policy:dp};localStorage.setItem("council-chat-prefs-"+S.workspace.id,JSON.stringify(S.prefs));if(S.active){const settings={...(S.active.settings||{}),chat:{...(S.active.settings?.chat||{}),...S.prefs}};const r=await sb.from("council_sessions").update({settings}).eq("id",S.active.id);if(r.error){toast(r.error.message,true);return}S.active.settings=settings}close();renderApp()};
+}
+async function createWorkspaceModal(){const modal=document.createElement("div");modal.className="modal-bg";modal.innerHTML='<section class="modal"><div class="modal-head"><h2>'+t("newWorkspace")+'</h2><button class="btn ghost" id="closeWs">×</button></div><form id="wsForm" class="auth-form"><label>'+t("workspaceNew")+'<input name="name" required maxlength="120"></label><button class="btn primary">'+t("workspaceCreate")+'</button></form></section>';root.append(modal);$("#closeWs").onclick=()=>modal.remove();$("#wsForm").onsubmit=async e=>{e.preventDefault();const name=String(new FormData(e.currentTarget).get("name")||"").trim();if(!name)return;const btn=e.currentTarget.querySelector("button");btn.disabled=true;try{const w=await sb.rpc("create_workspace",{p_name:name});if(w.error)throw w.error;const project=Array.isArray(w.data)?w.data[0]:w.data;if(!project?.id)throw new Error("Workspace RPC returned no project.");S.workspace=project;S.workspaces.push(project);S.prefs={selected_member_keys:[],response_language:"auto",model_key:"",specialist_policies:{},director_policy:{thinking_depth:5,strictness:7,specialty_weights:{}},think_harder:false};S.active=null;S.messages=[];S.attachments=[];await loadData();modal.remove();renderApp()}catch(x){btn.disabled=false;toast(x.message||String(x),true)}}}
+
+function syncComposerControls(){const busy=S.busy,input=$("#messageInput"),send=$("#sendBtn"),stop=$("#stopBtn"),attach=$("#attachButton"),think=$("#thinkHarderBtn");if(input)input.disabled=busy;if(send)send.disabled=busy;if(stop)stop.style.display=busy?"inline-flex":"none";if(attach)attach.disabled=busy;if(think){think.disabled=busy;think.classList.toggle("active",!!S.prefs.think_harder);think.setAttribute("aria-pressed",String(!!S.prefs.think_harder))}}
+function renderAttachmentList(){const el=$("#attachmentList");if(!el)return;el.innerHTML=(S.attachments||[]).map((a,i)=>'<span class="attachment-chip">'+(a.mime_type.startsWith("image/")?"▧":"▤")+' '+esc(a.name)+' <button type="button" data-remove-file="'+i+'">×</button></span>').join("");el.querySelectorAll("[data-remove-file]").forEach(b=>b.onclick=()=>{S.attachments.splice(Number(b.dataset.removeFile),1);renderAttachmentList()})}
+async function extractPdfText(file){const pdfjs=await import("https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.10.38/pdf.min.mjs");pdfjs.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.10.38/pdf.worker.min.mjs";const pdf=await pdfjs.getDocument({data:await file.arrayBuffer()}).promise;let out="";for(let n=1;n<=Math.min(pdf.numPages,12);n++){const page=await pdf.getPage(n),content=await page.getTextContent();out+=content.items.map(x=>x.str||"").join(" ")+"\n";if(out.length>12000)break}return out.slice(0,12000)}
+async function prepareFiles(files){if(!files.length)return;if(S.attachments.length+files.length>4)throw new Error(t("maxAttachments"));const allowed=["image/jpeg","image/png","image/webp","application/pdf","text/plain","text/markdown","text/csv","application/json","text/html","text/xml"];for(const file of files){if(!allowed.includes(file.type))throw new Error(t("unsupportedFile")+": "+file.name);if(file.size>5*1024*1024)throw new Error(t("fileTooLarge")+": "+file.name);let extracted="";if(file.type==="application/pdf")extracted=await extractPdfText(file);else if(file.type.startsWith("text/")||file.type==="application/json")extracted=(await file.text()).slice(0,12000);S.attachments.push({file,name:file.name,mime_type:file.type,size:file.size,extracted_text:extracted})}renderAttachmentList()}
+async function uploadPendingAttachments(sessionId,signal){if(!S.attachments.length)return [];const uploaded=[],paths=[];try{for(const a of S.attachments){if(signal?.aborted)throw new DOMException("Upload cancelled","AbortError");const safe=a.name.replace(/[^a-zA-Z0-9._-]+/g,"_").slice(-100)||"attachment",path=S.workspace.id+"/"+sessionId+"/"+crypto.randomUUID()+"_"+safe;const r=await sb.storage.from("council-attachments").upload(path,a.file,{contentType:a.mime_type,upsert:false});if(r.error)throw r.error;paths.push(path);if(signal?.aborted)throw new DOMException("Upload cancelled","AbortError");uploaded.push({path,name:a.name,mime_type:a.mime_type,size:a.size,extracted_text:a.extracted_text||""})}return uploaded}catch(e){if(paths.length)await sb.storage.from("council-attachments").remove(paths);throw e?.name==="AbortError"?e:new Error(t("uploadFailed")+": "+(e.message||String(e)))}}
+async function openAttachment(path){const r=await sb.storage.from("council-attachments").createSignedUrl(path,300);if(r.error){toast(r.error.message,true);return}window.open(r.data.signedUrl,"_blank","noopener,noreferrer")}
+function stopTurn(){if(S.abortController){S.abortController.abort();toast(t("stopping"),false)}}
+async function renameConversation(id){const s=S.sessions.find(x=>x.id===id);if(!s)return;const title=window.prompt(t("renamePrompt"),s.title);if(title===null)return;const cleanTitle=title.trim();if(!cleanTitle||cleanTitle.length>240){toast(t("invalidTitle"),true);return}const r=await sb.from("council_sessions").update({title:cleanTitle,updated_at:new Date().toISOString()}).eq("id",id);if(r.error){toast(r.error.message,true);return}if(S.active?.id===id)S.active.title=cleanTitle;await loadSessions();renderApp()}
+async function deleteConversation(id){const s=S.sessions.find(x=>x.id===id);if(!s)return;if(s.status==="running"||(S.busy&&S.active?.id===id)){toast(t("stopBeforeDelete"),true);return}if(!window.confirm(t("confirmDelete")+"\n\n"+s.title))return;const prefix=S.workspace.id+"/"+id,listing=await sb.storage.from("council-attachments").list(prefix,{limit:100});if(listing.error){toast(t("attachmentCleanupFailed")+": "+listing.error.message,true);return}const paths=(listing.data||[]).filter(x=>x.name).map(x=>prefix+"/"+x.name);if(paths.length){const rm=await sb.storage.from("council-attachments").remove(paths);if(rm.error){toast(t("attachmentCleanupFailed")+": "+rm.error.message,true);return}}const r=await sb.from("council_sessions").delete().eq("id",id);if(r.error){toast(t("deleteFailed")+": "+r.error.message,true);return}if(S.active?.id===id){S.active=null;S.messages=[];S.report=null;S.temp=null;S.pending=null;S.streamText=""}await loadSessions();renderApp();toast(t("deleted"),false)}
+async function cloneProjectData(sourceId,targetId){
+ const [spR,mR,lR,modelR,routeR,tspR,tmR,trR]=await Promise.all([
+  sb.from("council_specialties").select("*").eq("workspace_id",sourceId),
+  sb.from("council_members").select("*").eq("workspace_id",sourceId),
+  sb.from("council_member_specialties").select("*").eq("workspace_id",sourceId),
+  sb.from("council_models").select("*").eq("workspace_id",sourceId),
+  sb.from("council_member_model_routes").select("*").eq("workspace_id",sourceId),
+  sb.from("council_specialties").select("*").eq("workspace_id",targetId),
+  sb.from("council_members").select("*").eq("workspace_id",targetId),
+  sb.from("council_member_model_routes").select("member_id,task_type,priority").eq("workspace_id",targetId)
+ ]);
+ for(const r of [spR,mR,lR,modelR,routeR,tspR,tmR,trR])if(r.error)throw r.error;
+ const alias={"art-aesthetics":"art_aesthetics","sociology-anthropology":"sociology_anthropology","scientific-methodology":"research_methodology","council-director":"council_director"};
+ let specMap=new Map((tspR.data||[]).map(x=>[x.specialty_key,x]));
+ for(const sourceSpec of spR.data||[]){const canonical=alias[sourceSpec.specialty_key]||sourceSpec.specialty_key,mapped=specMap.get(canonical);if(mapped)specMap.set(sourceSpec.specialty_key,mapped)}
+ const roots=(spR.data||[]).filter(x=>!x.parent_specialty_id),missingRoots=roots.filter(x=>!specMap.has(x.specialty_key)&&!specMap.has(alias[x.specialty_key]||x.specialty_key));
+ if(missingRoots.length){const r=await sb.from("council_specialties").insert(missingRoots.map(x=>({workspace_id:targetId,specialty_key:x.specialty_key,name:x.name,description:x.description})));if(r.error)throw r.error}
+ const rootsNow=await sb.from("council_specialties").select("*").eq("workspace_id",targetId);if(rootsNow.error)throw rootsNow.error;specMap=new Map((rootsNow.data||[]).map(x=>[x.specialty_key,x]));
+ for(const sourceSpec of spR.data||[]){const canonical=alias[sourceSpec.specialty_key]||sourceSpec.specialty_key,mapped=specMap.get(canonical);if(mapped)specMap.set(sourceSpec.specialty_key,mapped)}
+ const sourceSpecById=new Map((spR.data||[]).map(x=>[x.id,x])),children=(spR.data||[]).filter(x=>x.parent_specialty_id),missingChildren=children.filter(x=>!specMap.has(x.specialty_key));
+ if(missingChildren.length){const data=missingChildren.map(x=>({workspace_id:targetId,specialty_key:x.specialty_key,name:x.name,description:x.description,parent_specialty_id:specMap.get(sourceSpecById.get(x.parent_specialty_id)?.specialty_key)?.id||null}));const r=await sb.from("council_specialties").insert(data);if(r.error)throw r.error}
+ const finalSpecs=await sb.from("council_specialties").select("*").eq("workspace_id",targetId);if(finalSpecs.error)throw finalSpecs.error;specMap=new Map((finalSpecs.data||[]).map(x=>[x.specialty_key,x]));
+ for(const sourceSpec of spR.data||[]){const canonical=alias[sourceSpec.specialty_key]||sourceSpec.specialty_key,mapped=specMap.get(canonical);if(mapped)specMap.set(sourceSpec.specialty_key,mapped)}
+ let memberMap=new Map((tmR.data||[]).map(x=>[x.member_key,x]));
+ for(const m of mR.data||[]){const key=alias[m.member_key]||m.member_key;let target=memberMap.get(key);const data={display_name:m.display_name,member_type:m.member_type,description:m.description,system_instruction:m.system_instruction,is_enabled:m.is_enabled,sort_order:m.sort_order,configuration:m.configuration||{}};if(target){const u=await sb.from("council_members").update(data).eq("id",target.id);if(u.error)throw u.error}else{const ins=await sb.from("council_members").insert({...data,workspace_id:targetId,member_key:key,created_by:S.user.id}).select("*").single();if(ins.error)throw ins.error;target=ins.data;memberMap.set(key,target)}}
+ const membersNow=await sb.from("council_members").select("*").eq("workspace_id",targetId);if(membersNow.error)throw membersNow.error;memberMap=new Map((membersNow.data||[]).map(x=>[x.member_key,x]));
+ const sourceMembers=new Map((mR.data||[]).map(x=>[x.id,x.member_key])),linksNow=await sb.from("council_member_specialties").select("*").eq("workspace_id",targetId);if(linksNow.error)throw linksNow.error;
+ const linked=new Set((linksNow.data||[]).map(x=>x.member_id+"|"+x.specialty_id)),newLinks=[];
+ for(const x of lR.data||[]){const mk=alias[sourceMembers.get(x.member_id)]||sourceMembers.get(x.member_id),sourceSpec=sourceSpecById.get(x.specialty_id),tm=memberMap.get(mk),ts=sourceSpec?specMap.get(sourceSpec.specialty_key):null;if(tm&&ts&&!linked.has(tm.id+"|"+ts.id))newLinks.push({workspace_id:targetId,member_id:tm.id,specialty_id:ts.id,proficiency:x.proficiency,notes:x.notes||""})}
+ if(newLinks.length){const r=await sb.from("council_member_specialties").insert(newLinks);if(r.error)throw r.error}
+ const existingModels=await sb.from("council_models").select("model_key").eq("workspace_id",targetId);if(existingModels.error)throw existingModels.error;
+ const modelKeys=new Set((existingModels.data||[]).map(x=>x.model_key)),newModels=(modelR.data||[]).filter(x=>!modelKeys.has(x.model_key)).map(x=>({workspace_id:targetId,model_key:x.model_key,provider:x.provider,model_name:x.model_name,capabilities:x.capabilities,context_window:x.context_window,max_output_tokens:x.max_output_tokens,is_enabled:x.is_enabled,configuration:x.configuration||{}}));
+ if(newModels.length){const r=await sb.from("council_models").insert(newModels);if(r.error)throw r.error}
+ const modelsNow=await sb.from("council_models").select("id,model_key").eq("workspace_id",targetId);if(modelsNow.error)throw modelsNow.error;
+ const modelMap=new Map((modelsNow.data||[]).map(x=>[x.model_key,x])),sourceModelById=new Map((modelR.data||[]).map(x=>[x.id,x.model_key]));
+ const existingRouteKeys=new Set((trR.data||[]).map(x=>x.member_id+"|"+x.task_type+"|"+x.priority)),newRoutes=[];
+ for(const x of routeR.data||[]){const mk=alias[sourceMembers.get(x.member_id)]||sourceMembers.get(x.member_id),sourceModelKey=sourceModelById.get(x.model_id),tm=memberMap.get(mk),targetModel=modelMap.get(sourceModelKey);if(!tm||!targetModel)continue;const key=tm.id+"|"+x.task_type+"|"+x.priority;if(existingRouteKeys.has(key))continue;existingRouteKeys.add(key);newRoutes.push({workspace_id:targetId,member_id:tm.id,model_id:targetModel.id,task_type:x.task_type,priority:x.priority,is_enabled:x.is_enabled,routing_options:x.routing_options||{}})}
+ if(newRoutes.length){const r=await sb.from("council_member_model_routes").insert(newRoutes);if(r.error)throw r.error}
+}
+async function createProjectModal(){const modal=document.createElement("div");modal.className="modal-bg";modal.innerHTML='<section class="modal"><div class="modal-head"><h2>'+t("newProject")+'</h2><button class="btn ghost" id="closeWs">×</button></div><p class="small muted">'+t("projectIsolation")+'</p><form id="wsForm" class="auth-form"><label>'+t("workspaceNew")+'<input name="name" required maxlength="120"></label><button class="btn primary">'+t("workspaceCreate")+'</button></form></section>';root.append(modal);$("#closeWs").onclick=()=>modal.remove();$("#wsForm").onsubmit=async e=>{e.preventDefault();const name=String(new FormData(e.currentTarget).get("name")||"").trim();if(!name)return;const btn=e.currentTarget.querySelector("button");btn.disabled=true;try{const w=await sb.rpc("create_workspace",{p_name:name});if(w.error)throw w.error;const project=Array.isArray(w.data)?w.data[0]:w.data;if(!project?.id)throw new Error("Workspace RPC returned no project.");try{await cloneProjectData(S.workspace.id,project.id)}catch(copyError){toast(t("projectCreatedPartial")+": "+copyError.message,true)}S.workspace=project;S.workspaces.push(project);S.prefs={selected_member_keys:[],response_language:"auto",model_key:"",specialist_policies:{},director_policy:{thinking_depth:5,strictness:7,specialty_weights:{}},think_harder:false};S.active=null;S.messages=[];S.attachments=[];await loadData();modal.remove();renderApp()}catch(x){btn.disabled=false;toast(x.message||String(x),true)}}}
+sb.auth.onAuthStateChange(async(event,session)=>{if(session?.user){S.user=session.user;if(root.querySelector(".auth"))await boot()}else if(event==="SIGNED_OUT"){S.user=null;authUI("")}});
+const initial=await sb.auth.getSession();if(initial.data.session){S.user=initial.data.session.user;await boot()}else authUI("");
+</script></body></html>
+[exit status 0]
