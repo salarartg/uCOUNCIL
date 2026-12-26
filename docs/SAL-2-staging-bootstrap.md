@@ -97,3 +97,16 @@ The Owner selected option 1 (temporary Staging stabilization). Until SAL-2 and S
 - GitHub Actions CI run #25 for head `cd4e86a059591f90486eb15eb9574902d51ddcf8` completed successfully. Foundation checks/build, Staging Worker syntax, and synthetic regression steps all passed.
 - The HTML source update is committed to PR #1 only. No Pages Preview deployment, Worker deployment/version update, Supabase operation, CRUD, or inference was performed. Production remains unchanged.
 - Remaining acceptance: verify the integrated modal behavior after an explicitly approved Staging Preview deployment; the deployed Staging UI still has the prior version until a Preview deployment is made. SAL-3 remains incomplete.
+
+
+## Pages Preview deployment and integrated modal smoke test — 2026-12-26
+
+- Published the accessibility-updated Staging HTML as a Pages Preview deployment only: `dae9a133-a15c-489f-8b83-bb5577f80842`.
+- Deployment URL: `https://dae9a133.council-app-4c5.pages.dev`; the deployment completed with `latest_stage.status=success` and the canonical alias `https://staging.council-app-4c5.pages.dev`.
+- The uploaded artifact was generated from the PR branch `deployments/staging-preview/index.html`, with the live Staging Supabase URL, publishable key and Preview Worker host reinjected from the current live Staging page. Validation confirmed Supabase ref `vbtdyttdydqhumcolcqn`, Preview Worker host `council-inference-preview.salarartg.workers.dev`, no unresolved placeholders, and no Production Supabase ref.
+- Live UI snapshot after deployment showed localized accessible names for Project create, history Rename/Delete, and modal close controls.
+- Integrated browser smoke tests on the live alias: opened the Settings modal, pressed Escape, and confirmed the dialog and close control disappeared; opened the New Project modal, pressed Escape, and confirmed it also closed. No Workspace was created and no setting was saved.
+- The local synthetic regression suite remains 9/9; CI #25 passed for the accessibility code head and CI #26 passed for the subsequent documentation head.
+- The helper's full focus trap (initial focus + Tab/Shift+Tab wrap + focus restoration) was previously tested in an isolated headless harness; direct integrated focus-trap verification against the live app remains a follow-up.
+- This deployment affected Pages Preview `staging` only. Preview Worker v7 was not redeployed; Supabase resources, Production Pages/Worker/Supabase, and database contents were not changed. No model inference was invoked.
+- SAL-2 remains In Progress. SAL-3 is still incomplete pending the remaining chat-stream, persistence, interruption, attachment and accessibility acceptance gates. PR #1 remains open, Draft and unmerged.
