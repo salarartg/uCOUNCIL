@@ -19,12 +19,14 @@ This is a bounded operational decision for Staging Preview. It does not authoriz
 ## System boundaries
 
 1. **Web client — Cloudflare Pages**
-   - React + TypeScript + Vite.
+   - React + TypeScript + Vite are the intended Foundation stack in `apps/web/`.
+   - The Foundation scaffold does not generate the current deployed Staging UI; the approved interim Staging artifact is `deployments/staging-preview/index.html`.
    - Presentation and client-side interaction only.
    - Public environment variables only; never embed server secrets.
 
 2. **API and orchestration — Cloudflare Workers**
-   - TypeScript API boundary.
+   - TypeScript API boundary is the intended Foundation stack in `apps/worker/`.
+   - The current Staging Preview Worker source remains `deployments/staging-preview/worker.js` under the approved interim source boundary; the Foundation Worker scaffold does not generate it.
    - Authentication and authorization must be verified server-side.
    - Model adapters are isolated behind an explicit interface.
    - Provider credentials remain in Worker secrets.
@@ -33,8 +35,8 @@ This is a bounded operational decision for Staging Preview. It does not authoriz
 3. **Identity and application data — Supabase**
    - Auth and relational application data.
    - RLS is a mandatory security boundary.
-   - Staging must use a separate Supabase project before authenticated integration tests.
-   - The existing staging deployment currently shares the main Supabase project; it is not a safe test environment.
+   - Current Staging uses the separate `uCOUNCIL-staging` Supabase project; verify the configured project ref and Worker bindings before any integration test.
+   - Never infer database isolation from a Pages branch or Worker name alone. Production Supabase remains separate and unchanged.
 
 4. **Public community layer — Solana (optional)**
    - Separate, opt-in public layer.
@@ -45,7 +47,7 @@ This is a bounded operational decision for Staging Preview. It does not authoriz
 
 Browser → Pages application → Worker API → verified identity/data boundary → selected model adapter.
 
-The initial scaffold intentionally does not implement this flow. Each integration is gated by SAL-2/SAL-3 and Owner review.
+The Foundation scaffold does not yet implement this end-to-end flow. The current Staging Preview bundle is a separate, limited implementation track and has not passed live inference acceptance. SAL-2/SAL-3 gates and Owner review remain mandatory for further integration or migration.
 
 ## Engineering gates
 
