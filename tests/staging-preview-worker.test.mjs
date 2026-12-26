@@ -557,11 +557,12 @@ test("attachment chip removal updates in-memory state and rerenders", async () =
       return buttons;
     },
   };
-  const render = makeUiFunction(html, "renderAttachmentList", ["S", "$", "esc"], [
-    state, selector => selector === "#attachmentList" ? element : null, value => String(value),
+  const render = makeUiFunction(html, "renderAttachmentList", ["S", "$", "esc", "t"], [
+    state, selector => selector === "#attachmentList" ? element : null, value => String(value), key => key === "removeAttachment" ? "Remove attachment" : key,
   ]);
   render();
   assert.equal(buttons.length, 2);
+  assert.match(element.innerHTML, /aria-label="Remove attachment"/);
   buttons[1].onclick();
   assert.deepEqual(state.attachments.map(item => item.name), ["one.txt"]);
   assert.match(element.innerHTML, /one\.txt/);
