@@ -2,7 +2,10 @@
   "name": "ucouncil",
   "private": true,
   "version": "0.1.0",
-  "workspaces": ["apps/web", "apps/worker"],
+  "workspaces": [
+    "apps/web",
+    "apps/worker"
+  ],
   "scripts": {
     "dev:web": "npm run dev --workspace @ucouncil/web",
     "dev:worker": "npm run dev --workspace @ucouncil/worker",
@@ -10,6 +13,7 @@
     "build:foundation": "npm run build --workspace @ucouncil/web",
     "typecheck": "npm run typecheck:foundation",
     "typecheck:foundation": "npm run typecheck --workspace @ucouncil/web && npm run typecheck --workspace @ucouncil/worker",
-    "test:staging-preview": "node --test tests/staging-preview-worker.test.mjs"
+    "test:staging-preview": "node --test tests/staging-preview-worker.test.mjs",
+    "test:staging-headers": "node --test tests/staging-preview-headers.test.mjs"
   }
 }
