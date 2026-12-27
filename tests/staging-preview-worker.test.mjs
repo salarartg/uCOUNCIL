@@ -465,6 +465,40 @@ test("Staging UI dialogs and icon-only controls expose accessible semantics", as
 });
 
 
+test("settings range sliders keep visible x/10 labels synchronized with input", async () => {
+  const html = await readFile(resolve(root, "deployments/staging-preview/index.html"), "utf8");
+  const makeRange = initial => {
+    const labelValue = { textContent: "stale" };
+    const listeners = {};
+    const label = { querySelector(selector) { return selector === "b" ? labelValue : null; } };
+    return {
+      value: String(initial),
+      listeners,
+      labelValue,
+      closest(selector) { return selector === "label" ? label : null; },
+      addEventListener(type, callback) { listeners[type] = callback; },
+    };
+  };
+  const first = makeRange(5), second = makeRange(7);
+  const container = {
+    querySelectorAll(selector) {
+      assert.equal(selector, 'input[type="range"]');
+      return [first, second];
+    },
+  };
+  const bind = makeUiFunction(html, "bindRangeValueLabels", ["container"], [container]);
+  bind();
+  assert.equal(first.labelValue.textContent, "5/10");
+  assert.equal(second.labelValue.textContent, "7/10");
+
+  first.value = "6";
+  first.listeners.input();
+  second.value = "4";
+  second.listeners.input();
+  assert.equal(first.labelValue.textContent, "6/10");
+  assert.equal(second.labelValue.textContent, "4/10");
+});
+
 test("specialist tuning sliders have distinct member-and-policy accessible names", async () => {
   const html = await readFile(resolve(root, "deployments/staging-preview/index.html"), "utf8");
   const escapeHtml = value => String(value ?? "").replace(/[&<>"']/g, char => ({
