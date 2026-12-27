@@ -458,10 +458,83 @@ test("Staging UI dialogs and icon-only controls expose accessible semantics", as
   assert.ok(html.includes('e.shiftKey&&'));
   assert.ok(html.includes('aria-controls="sidebar"'));
   assert.ok(html.includes('aria-expanded="false"'));
+  assert.ok(html.includes('document.addEventListener("keydown",handleMobileMenuKeydown)'));
+  assert.ok(html.includes('button.setAttribute("aria-pressed",String(!!S.prefs.think_harder))'));
   assert.ok(html.includes('data-rename=') && html.includes('data-delete=') && html.includes('aria-label='));
   assert.ok(html.includes('aria-label="\'+t("openMenu")+\'"'));
 });
 
+
+test("mobile navigation closes on Escape and restores focus", async () => {
+  const html = await readFile(resolve(root, "deployments/staging-preview/index.html"), "utf8");
+  const makeElement = () => {
+    const names = new Set();
+    const attributes = new Map();
+    return {
+      classList: {
+        contains(name) { return names.has(name); },
+        toggle(name, force) { if (force) names.add(name); else names.delete(name); },
+      },
+      attributes,
+      setAttribute(name, value) { attributes.set(name, value); },
+      focus(options) { this.focused = true; this.focusOptions = options; },
+      names,
+    };
+  };
+  const sidebar = makeElement(), backdrop = makeElement(), menu = makeElement();
+  const elements = { "#sidebar": sidebar, "#backdrop": backdrop, "#menuBtn": menu };
+  const select = selector => elements[selector] || null;
+  const translate = key => ({ openMenu: "Open navigation menu", closeMenu: "Close navigation menu" })[key] || key;
+  const setOpen = makeUiFunction(html, "setMobileMenuOpen", ["$", "t"], [select, translate]);
+  const onKeydown = makeUiFunction(html, "handleMobileMenuKeydown", ["$", "setMobileMenuOpen"], [select, setOpen]);
+
+  setOpen(true, false);
+  assert.equal(sidebar.classList.contains("open"), true);
+  assert.equal(backdrop.classList.contains("show"), true);
+  assert.equal(menu.attributes.get("aria-expanded"), "true");
+  assert.equal(menu.attributes.get("aria-label"), "Close navigation menu");
+
+  onKeydown({ key: "Escape", defaultPrevented: true });
+  assert.equal(sidebar.classList.contains("open"), true, "an Escape already handled by a dialog must not close the menu");
+  onKeydown({ key: "Tab", defaultPrevented: false });
+  assert.equal(sidebar.classList.contains("open"), true, "unrelated keys must not close the menu");
+
+  onKeydown({ key: "Escape", defaultPrevented: false });
+  assert.equal(sidebar.classList.contains("open"), false);
+  assert.equal(backdrop.classList.contains("show"), false);
+  assert.equal(menu.attributes.get("aria-expanded"), "false");
+  assert.equal(menu.attributes.get("aria-label"), "Open navigation menu");
+  assert.equal(menu.focused, true, "focus returns to the navigation toggle");
+  assert.deepEqual(menu.focusOptions, { preventScroll: true });
+});
+
+test("ThinkHarder toggle keeps aria-pressed synchronized with its visual state", async () => {
+  const html = await readFile(resolve(root, "deployments/staging-preview/index.html"), "utf8");
+  const classes = new Set(), attributes = new Map(), writes = [];
+  const button = {
+    classList: { toggle(name, force) { if (force) classes.add(name); else classes.delete(name); } },
+    setAttribute(name, value) { attributes.set(name, value); },
+  };
+  const state = { busy: false, workspace: { id: "qa-workspace" }, prefs: { think_harder: false } };
+  const storage = { setItem(key, value) { writes.push([key, value]); } };
+  const select = selector => selector === "#thinkHarderBtn" ? button : null;
+  const toggle = makeUiFunction(html, "toggleThinkHarder", ["S", "localStorage", "$"], [state, storage, select]);
+
+  toggle();
+  assert.equal(state.prefs.think_harder, true);
+  assert.equal(classes.has("active"), true);
+  assert.equal(attributes.get("aria-pressed"), "true");
+
+  toggle();
+  assert.equal(state.prefs.think_harder, false);
+  assert.equal(classes.has("active"), false);
+  assert.equal(attributes.get("aria-pressed"), "false");
+
+  state.busy = true;
+  toggle();
+  assert.equal(state.prefs.think_harder, false, "ThinkHarder cannot change while a turn is active");
+  assert.equal(writes.length, 2);
+});
 
 function extractDeclaredFunction(source, name, isAsync = false) {
   const marker = (isAsync ? "async " : "") + "function " + name + "(";
