@@ -342,6 +342,23 @@ en:{login:"Sign in",signup:"Create account",email:"Email",password:"Password",na
 };
 const S={lang:localStorage.getItem("council-lang")||"fa",user:null,workspace:null,workspaces:[],members:[],director:null,specialties:[],models:[],sessions:[],active:null,messages:[],report:null,prefs:{selected_member_keys:[],response_language:"auto",model_key:"",specialist_policies:{},director_policy:{thinking_depth:5,strictness:7,specialty_weights:{}},think_harder:false},temp:null,pending:null,busy:false,error:null,signup:false,attachments:[],streamText:"",abortController:null};
 const t=k=>TXT[S.lang][k]||TXT.en[k]||k;
+function setMobileMenuOpen(open,restoreFocus=false){
+ const sidebar=$("#sidebar"),backdrop=$("#backdrop"),menu=$("#menuBtn");
+ if(!sidebar||!menu)return;
+ const isOpen=!!open;
+ sidebar.classList.toggle("open",isOpen);
+ if(backdrop)backdrop.classList.toggle("show",isOpen);
+ menu.setAttribute("aria-expanded",String(isOpen));
+ menu.setAttribute("aria-label",t(isOpen?"closeMenu":"openMenu"));
+ if(restoreFocus)menu.focus({preventScroll:true});
+}
+function handleMobileMenuKeydown(e){
+ if(!e||e.key!=="Escape"||e.defaultPrevented)return;
+ const sidebar=$("#sidebar");
+ if(!sidebar||!sidebar.classList.contains("open"))return;
+ setMobileMenuOpen(false,true);
+}
+document.addEventListener("keydown",handleMobileMenuKeydown);
 function locale(){document.documentElement.lang=S.lang;document.documentElement.dir=S.lang==="fa"?"rtl":"ltr";localStorage.setItem("council-lang",S.lang)}
 function toast(msg,bad){const el=$("#toast");el.textContent=msg;el.className="toast"+(bad?" error":"");clearTimeout(toast.timer);toast.timer=setTimeout(()=>el.classList.add("hidden"),5000)}
 function authUI(note){locale();root.innerHTML='<main class="auth"><section class="auth-card"><div class="brand"><div class="logo">C</div><div><b>COUNCIL</b><small>Research conversation</small></div><button class="btn ghost" id="authLang" style="margin-inline-start:auto">'+t("language")+'</button></div><h1>'+(S.signup?t("signup"):t("welcome"))+'</h1><p>'+t("authSub")+'</p>'+(note?'<div class="auth-note">'+esc(note)+'</div>':'')+'<form id="authForm" class="auth-form">'+(S.signup?'<label>'+t("name")+'<input name="name" maxlength="80" required></label>':'')+'<label>'+t("email")+'<input name="email" type="email" required autocomplete="email"></label><label>'+t("password")+'<input name="password" type="password" required minlength="8" autocomplete="current-password"></label><button class="btn primary" type="submit">'+(S.signup?t("create"):t("signIn"))+'</button></form><div class="auth-links"><button class="link-button" id="switchAuth">'+(S.signup?t("switchBack"):t("switch"))+'</button><button class="link-button" id="anonymousAuth">Continue as guest / ورود به‌صورت مهمان</button><span class="small muted">COUNCIL · 0.2</span></div><p>'+t("free")+'</p></section></main>';
@@ -383,11 +400,11 @@ $("#settingsBtn").onclick=openSettings;$("#topSettings").onclick=openSettings;
 $("#languageBtn").onclick=()=>{S.lang=S.lang==="fa"?"en":"fa";renderApp()};
 $("#logoutBtn").onclick=async()=>{if(S.busy)stopTurn();await sb.auth.signOut();S.user=null;S.active=null;authUI("")};
 $("#workspaceSelect").onchange=async e=>{if(S.busy){toast(t("stopBeforeSwitch"),true);e.target.value=S.workspace.id;return}S.workspace=S.workspaces.find(w=>w.id===e.target.value);S.active=null;S.messages=[];S.attachments=[];S.prefs={selected_member_keys:[],response_language:"auto",model_key:"",specialist_policies:{},director_policy:{thinking_depth:5,strictness:7,specialty_weights:{}},think_harder:false};await loadData();renderApp()};
-$("#menuBtn").onclick=()=>{const open=$("#sidebar").classList.toggle("open");$("#backdrop").classList.toggle("show",open);$("#menuBtn").setAttribute("aria-expanded",String(open));$("#menuBtn").setAttribute("aria-label",open?t("closeMenu"):t("openMenu"))};
-$("#backdrop").onclick=()=>{$("#sidebar").classList.remove("open");$("#backdrop").classList.remove("show");$("#menuBtn").setAttribute("aria-expanded","false");$("#menuBtn").setAttribute("aria-label",t("openMenu"))};
+$("#menuBtn").onclick=()=>setMobileMenuOpen(!$("#sidebar").classList.contains("open"));
+$("#backdrop").onclick=()=>setMobileMenuOpen(false,true);
 $("#attachButton").onclick=()=>$("#fileInput").click();
 $("#fileInput").onchange=async e=>{try{await prepareFiles(Array.from(e.target.files||[]))}catch(x){toast(x.message||String(x),true)}e.target.value=""};
-$("#thinkHarderBtn").onclick=()=>{if(S.busy)return;S.prefs.think_harder=!S.prefs.think_harder;localStorage.setItem("council-chat-prefs-"+S.workspace.id,JSON.stringify(S.prefs));$("#thinkHarderBtn").classList.toggle("active",S.prefs.think_harder)};
+$("#thinkHarderBtn").onclick=toggleThinkHarder;
 $("#stopBtn").onclick=stopTurn;
 $("#composer").onsubmit=async e=>{e.preventDefault();const input=$("#messageInput"),text=input.value.trim();if((!text&&!S.attachments.length)||S.busy)return;input.value="";input.style.height="auto";if(!S.active){await createConversation(text||t("attachmentPrompt"));return}await sendTurn(text||t("attachmentPrompt"))};
 $("#messageInput").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();$("#composer").requestSubmit()}});
@@ -457,6 +474,13 @@ function openSettings(){
 }
 async function createWorkspaceModal(){const modal=document.createElement("div");modal.className="modal-bg";modal.id="workspaceModal";modal.innerHTML='<section class="modal"><div class="modal-head"><h2>'+t("newWorkspace")+'</h2><button class="btn ghost" id="closeWs">×</button></div><form id="wsForm" class="auth-form"><label>'+t("workspaceNew")+'<input name="name" required maxlength="120"></label><button class="btn primary">'+t("workspaceCreate")+'</button></form></section>';root.append(modal);const close=activateAccessibleModal(modal);$("#closeWs").onclick=close;$("#wsForm").onsubmit=async e=>{e.preventDefault();const name=String(new FormData(e.currentTarget).get("name")||"").trim();if(!name)return;const btn=e.currentTarget.querySelector("button");btn.disabled=true;try{const w=await sb.rpc("create_workspace",{p_name:name});if(w.error)throw w.error;const project=Array.isArray(w.data)?w.data[0]:w.data;if(!project?.id)throw new Error("Workspace RPC returned no project.");S.workspace=project;S.workspaces.push(project);S.prefs={selected_member_keys:[],response_language:"auto",model_key:"",specialist_policies:{},director_policy:{thinking_depth:5,strictness:7,specialty_weights:{}},think_harder:false};S.active=null;S.messages=[];S.attachments=[];await loadData();close();renderApp()}catch(x){btn.disabled=false;toast(x.message||String(x),true)}}}
 
+function toggleThinkHarder(){
+ if(S.busy)return;
+ S.prefs.think_harder=!S.prefs.think_harder;
+ localStorage.setItem("council-chat-prefs-"+S.workspace.id,JSON.stringify(S.prefs));
+ const button=$("#thinkHarderBtn");
+ if(button){button.classList.toggle("active",!!S.prefs.think_harder);button.setAttribute("aria-pressed",String(!!S.prefs.think_harder))}
+}
 function syncComposerControls(){const busy=S.busy,input=$("#messageInput"),send=$("#sendBtn"),stop=$("#stopBtn"),attach=$("#attachButton"),think=$("#thinkHarderBtn");if(input)input.disabled=busy;if(send)send.disabled=busy;if(stop)stop.style.display=busy?"inline-flex":"none";if(attach)attach.disabled=busy;if(think){think.disabled=busy;think.classList.toggle("active",!!S.prefs.think_harder);think.setAttribute("aria-pressed",String(!!S.prefs.think_harder))}}
 function renderAttachmentList(){const el=$("#attachmentList");if(!el)return;el.innerHTML=(S.attachments||[]).map((a,i)=>'<span class="attachment-chip">'+(a.mime_type.startsWith("image/")?"▧":"▤")+' '+esc(a.name)+' <button type="button" aria-label="'+esc(t("removeAttachment"))+'" data-remove-file="'+i+'">×</button></span>').join("");el.querySelectorAll("[data-remove-file]").forEach(b=>b.onclick=()=>{S.attachments.splice(Number(b.dataset.removeFile),1);renderAttachmentList()})}
 async function extractPdfText(file){const pdfjs=await import("https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.10.38/pdf.min.mjs");pdfjs.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.10.38/pdf.worker.min.mjs";const pdf=await pdfjs.getDocument({data:await file.arrayBuffer()}).promise;let out="";for(let n=1;n<=Math.min(pdf.numPages,12);n++){const page=await pdf.getPage(n),content=await page.getTextContent();out+=content.items.map(x=>x.str||"").join(" ")+"\n";if(out.length>12000)break}return out.slice(0,12000)}
