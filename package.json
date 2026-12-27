@@ -14,6 +14,11 @@
     "typecheck": "npm run typecheck:foundation",
     "typecheck:foundation": "npm run typecheck --workspace @ucouncil/web && npm run typecheck --workspace @ucouncil/worker",
     "test:staging-preview": "node --test tests/staging-preview-worker.test.mjs",
-    "test:staging-headers": "node --test tests/staging-preview-headers.test.mjs"
+    "test:staging-headers": "node --test tests/staging-preview-headers.test.mjs",
+    "test:staging-deploy": "node --test tests/staging-preview-deploy.test.mjs",
+    "deploy:staging-preview": "node scripts/deploy-staging-preview.mjs"
+  },
+  "devDependencies": {
+    "blake3-wasm": "2.1.5"
   }
 }
