@@ -190,7 +190,7 @@ export async function deployStagingPreview({ artifacts, accountId, apiToken, com
     if (current.latest_stage?.name === "deploy" && current.latest_stage.status === "failure") throw new Error("Pages Preview deployment failed.");
     await sleep(pollIntervalMs);
   }
-  if (current.latest_stage?.status !== "success" || current.environment !== "preview") throw new Error("Pages did not confirm a successful Preview deployment before timeout.");
+  if (current.latest_stage?.name !== "deploy" || current.latest_stage?.status !== "success" || current.environment !== "preview") throw new Error("Pages did not confirm a successful Preview deployment before timeout.");
   if (!(current.aliases || []).includes(PREVIEW_ALIAS)) throw new Error("Deployment did not claim the canonical Staging Preview alias.");
 
   return {

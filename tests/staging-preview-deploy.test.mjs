@@ -60,6 +60,7 @@ test("creates a Pages Preview deployment with the special multipart _headers fil
   const artifacts = buildPreviewArtifacts({ htmlTemplate, headersTemplate, ...runtime });
   const calls = [];
   let uploadJwtUsed = false;
+  let latestStage = { name: "deploy", status: "success" };
   const fetchImpl = async (url, init = {}) => {
     const path = new URL(url).pathname.replace("/client/v4", "");
     calls.push({ path, method: init.method || "GET", auth: init.headers?.Authorization });
@@ -92,7 +93,7 @@ test("creates a Pages Preview deployment with the special multipart _headers fil
       return ok({ id: "preview-deployment-123", environment: "preview", url: "https://preview123.council-app-4c5.pages.dev" });
     }
     if (path.endsWith("/pages/projects/council-app/deployments/preview-deployment-123")) {
-      return ok({ id: "preview-deployment-123", environment: "preview", url: "https://preview123.council-app-4c5.pages.dev", aliases: ["https://staging.council-app-4c5.pages.dev"], latest_stage: { name: "deploy", status: "success" } });
+      return ok({ id: "preview-deployment-123", environment: "preview", url: "https://preview123.council-app-4c5.pages.dev", aliases: ["https://staging.council-app-4c5.pages.dev"], latest_stage: latestStage });
     }
     throw new Error("Unexpected test request: " + init.method + " " + path);
   };
@@ -103,6 +104,17 @@ test("creates a Pages Preview deployment with the special multipart _headers fil
   assert.equal(result.branch, "staging");
   for (const path of ["/pages/assets/check-missing", "/pages/assets/upload", "/pages/assets/upsert-hashes"]) assert.ok(calls.some(call => call.path === path));
   assert.equal(calls.some(call => /workers\/scripts|deployments\/rollback/.test(call.path)), false);
+
+  latestStage = { name: "build", status: "success" };
+  await assert.rejects(() => deployStagingPreview({
+    artifacts,
+    accountId: "a".repeat(32),
+    apiToken: "test-api-token",
+    commitSha: "b".repeat(40),
+    fetchImpl,
+    pollIntervalMs: 50,
+    timeoutMs: 25,
+  }), /Pages did not confirm a successful Preview deployment before timeout/);
 });
 
 
