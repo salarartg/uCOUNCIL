@@ -456,11 +456,15 @@ function activateAccessibleModal(modal){
  requestAnimationFrame(()=>{if(!closed&&modal.isConnected){const first=getFocusable()[0];(first||dialog).focus({preventScroll:true})}});
  return close;
 }
+function specialistPolicySliderMarkup(memberKey,memberName,policyKey,label,value){
+ const safeLabel=esc(label);
+ return '<label class="field">'+safeLabel+' <b>'+value+'/10</b><input type="range" min="1" max="10" value="'+value+'" aria-label="'+esc(memberName)+' — '+safeLabel+'" data-member="'+esc(memberKey)+'" data-policy="'+esc(policyKey)+'"></label>';
+}
 function openSettings(){
  if(!S.workspace)return;
  const selected=new Set(S.prefs.selected_member_keys),policies=S.prefs.specialist_policies||{},director=S.prefs.director_policy||{thinking_depth:5,strictness:7,specialty_weights:{}};
  const rows=S.members.map(m=>'<label class="specialist-choice"><input type="checkbox" name="specialist" value="'+esc(m.member_key)+'" '+(selected.has(m.member_key)?"checked":"")+'><span><strong>'+esc(memberLabel(m))+'</strong><small>'+esc(memberDescription(m))+'</small></span></label>').join("");
- const tuning=S.members.filter(m=>selected.has(m.member_key)).map(m=>{const p=policies[m.member_key]||{};const slider=(k,label,v)=>'<label class="field">'+label+' <b>'+v+'/10</b><input type="range" min="1" max="10" value="'+v+'" data-member="'+esc(m.member_key)+'" data-policy="'+k+'"></label>';return '<div class="policy-card"><b>'+esc(memberLabel(m))+'</b>'+slider("thinking_depth",t("thinkingDepth"),p.thinking_depth||5)+slider("strictness",t("strictness"),p.strictness||5)+slider("weight",t("influenceWeight"),p.weight||5)+'</div>'}).join("");
+ const tuning=S.members.filter(m=>selected.has(m.member_key)).map(m=>{const p=policies[m.member_key]||{};return '<div class="policy-card"><b>'+esc(memberLabel(m))+'</b>'+specialistPolicySliderMarkup(m.member_key,memberLabel(m),"thinking_depth",t("thinkingDepth"),p.thinking_depth||5)+specialistPolicySliderMarkup(m.member_key,memberLabel(m),"strictness",t("strictness"),p.strictness||5)+specialistPolicySliderMarkup(m.member_key,memberLabel(m),"weight",t("influenceWeight"),p.weight||5)+'</div>'}).join("");
  const weights=S.members.filter(m=>selected.has(m.member_key)).map(m=>'<label class="field">'+esc(memberLabel(m))+' <b>'+(director.specialty_weights?.[m.member_key]||5)+'/10</b><input type="range" min="1" max="10" value="'+(director.specialty_weights?.[m.member_key]||5)+'" data-director-weight="'+esc(m.member_key)+'"></label>').join("");
  const models='<option value="" '+(!S.prefs.model_key?"selected":"")+'>'+t("defaultModel")+'</option>'+S.models.map(m=>'<option value="'+esc(m.model_key)+'" '+(m.model_key===S.prefs.model_key?'selected':'')+' '+(m.provider!=="cloudflare"?'disabled':'')+'>'+esc(m.model_name)+' · '+esc(m.provider)+(m.provider!=="cloudflare"?' — '+t("notExecutable"):'')+'</option>').join("");
  const modal=document.createElement("div");modal.className="modal-bg";modal.id="settingsModal";
