@@ -614,6 +614,54 @@ test("attachment preparation accepts a valid batch up to the aggregate text limi
   assert.equal(renders, 1);
 });
 
+test("attachment preparation accepts a file at the exact 5 MB size limit", async () => {
+  const html = await readFile(resolve(root, "deployments/staging-preview/index.html"), "utf8");
+  const state = { attachments: [] };
+  let renders = 0;
+  const prepare = makeUiFunction(html, "prepareFiles", ["S", "t", "extractPdfText", "renderAttachmentList"], [
+    state, key => key, async () => "", () => { renders++; },
+  ], true);
+  const file = { name: "max-size.txt", type: "text/plain", size: 5 * 1024 * 1024, async text() { return "ok"; } };
+  await prepare([file]);
+  assert.equal(state.attachments.length, 1);
+  assert.equal(state.attachments[0].size, 5 * 1024 * 1024);
+  assert.equal(state.attachments[0].extracted_text, "ok");
+  assert.equal(renders, 1);
+});
+
+test("attachment preparation rejects files larger than 5 MB atomically", async () => {
+  const html = await readFile(resolve(root, "deployments/staging-preview/index.html"), "utf8");
+  const existing = { name: "existing.txt", mime_type: "text/plain", size: 4, extracted_text: "keep" };
+  const state = { attachments: [existing] };
+  let renders = 0;
+  const prepare = makeUiFunction(html, "prepareFiles", ["S", "t", "extractPdfText", "renderAttachmentList"], [
+    state, key => key, async () => "", () => { renders++; },
+  ], true);
+  const oversized = { name: "too-large.txt", type: "text/plain", size: 5 * 1024 * 1024 + 1, async text() { return "must not be read"; } };
+  await assert.rejects(prepare([textFile("valid.txt", "valid"), oversized]), /fileTooLarge/);
+  assert.equal(state.attachments.length, 1);
+  assert.equal(state.attachments[0], existing);
+  assert.equal(renders, 0, "a rejected batch must not partially render");
+});
+
+test("attachment preparation rejects a batch that would exceed four files", async () => {
+  const html = await readFile(resolve(root, "deployments/staging-preview/index.html"), "utf8");
+  const existing = [
+    { name: "one.txt", mime_type: "text/plain", size: 1, extracted_text: "1" },
+    { name: "two.txt", mime_type: "text/plain", size: 1, extracted_text: "2" },
+    { name: "three.txt", mime_type: "text/plain", size: 1, extracted_text: "3" },
+  ];
+  const state = { attachments: existing };
+  let renders = 0;
+  const prepare = makeUiFunction(html, "prepareFiles", ["S", "t", "extractPdfText", "renderAttachmentList"], [
+    state, key => key, async () => "", () => { renders++; },
+  ], true);
+  await assert.rejects(prepare([textFile("four.txt", "4"), textFile("five.txt", "5")]), /maxAttachments/);
+  assert.equal(state.attachments.length, 3);
+  assert.deepEqual(state.attachments, existing);
+  assert.equal(renders, 0);
+});
+
 test("attachment chip removal updates in-memory state and rerenders", async () => {
   const html = await readFile(resolve(root, "deployments/staging-preview/index.html"), "utf8");
   const state = { attachments: [
