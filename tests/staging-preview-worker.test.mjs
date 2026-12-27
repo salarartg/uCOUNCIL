@@ -465,6 +465,27 @@ test("Staging UI dialogs and icon-only controls expose accessible semantics", as
 });
 
 
+test("specialist tuning sliders have distinct member-and-policy accessible names", async () => {
+  const html = await readFile(resolve(root, "deployments/staging-preview/index.html"), "utf8");
+  const escapeHtml = value => String(value ?? "").replace(/[&<>"']/g, char => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+  })[char]);
+  const render = makeUiFunction(html, "specialistPolicySliderMarkup", ["esc"], [escapeHtml]);
+  const neuroscience = render("neuroscience", "Neuroscience", "thinking_depth", "Analysis depth", 5);
+  const aesthetics = render("art-aesthetics", "Art & Aesthetics", "thinking_depth", "Analysis depth", 5);
+  assert.match(neuroscience, /aria-label="Neuroscience — Analysis depth"/);
+  assert.match(aesthetics, /aria-label="Art &amp; Aesthetics — Analysis depth"/);
+  assert.notEqual(
+    neuroscience.match(/aria-label="([^"]+)"/)?.[1],
+    aesthetics.match(/aria-label="([^"]+)"/)?.[1],
+    "the same tuning policy must remain distinguishable across specialists",
+  );
+  assert.match(neuroscience, /data-member="neuroscience"/);
+  assert.match(neuroscience, /data-policy="thinking_depth"/);
+  const escaped = render('specialist"qa', "Specialist QA", "weight", "Influence", 7);
+  assert.match(escaped, /data-member="specialist&quot;qa"/);
+});
+
 test("mobile navigation closes on Escape and restores focus", async () => {
   const html = await readFile(resolve(root, "deployments/staging-preview/index.html"), "utf8");
   const makeElement = () => {
