@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
-    branches: [main]
+    branches: [main, sal-2-staging-bootstrap-fix]
   workflow_dispatch:
 
 permissions:
@@ -16,7 +16,7 @@ concurrency:
 
 jobs:
   validate:
-    name: Build and typecheck
+    name: Validate foundation and Staging tracks
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -32,8 +32,14 @@ jobs:
       - name: Install dependencies
         run: npm ci --no-audit --no-fund
 
-      - name: TypeScript checks
-        run: npm run typecheck
+      - name: Foundation scaffold TypeScript checks
+        run: npm run typecheck:foundation
 
-      - name: Production build
-        run: npm run build
+      - name: Staging Preview Worker syntax check
+        run: node --check deployments/staging-preview/worker.js
+
+      - name: Staging Preview synthetic regression tests
+        run: npm run test:staging-preview
+
+      - name: Foundation scaffold Vite build (not Staging deploy output)
+        run: npm run build:foundation
