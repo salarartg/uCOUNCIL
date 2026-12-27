@@ -499,6 +499,23 @@ test("settings range sliders keep visible x/10 labels synchronized with input", 
   assert.equal(second.labelValue.textContent, "4/10");
 });
 
+test("openSettings wires range-label synchronization to the Settings modal", async () => {
+  const html = await readFile(resolve(root, "deployments/staging-preview/index.html"), "utf8");
+  const settings = extractDeclaredFunction(html, "openSettings");
+  const workspace = extractDeclaredFunction(html, "createWorkspaceModal", true);
+
+  assert.match(
+    settings,
+    /root\.append\(modal\);\s*bindRangeValueLabels\(modal\);/,
+    "the Settings modal must bind every range slider after it is mounted",
+  );
+  assert.doesNotMatch(
+    workspace,
+    /bindRangeValueLabels\(modal\)/,
+    "the Workspace creation modal has no range sliders and must not be the binding target",
+  );
+});
+
 test("specialist tuning sliders have distinct member-and-policy accessible names", async () => {
   const html = await readFile(resolve(root, "deployments/staging-preview/index.html"), "utf8");
   const escapeHtml = value => String(value ?? "").replace(/[&<>"']/g, char => ({
@@ -620,6 +637,91 @@ function makeUiFunction(source, name, params, dependencies, isAsync = false) {
 function textFile(name, content, type = "text/plain") {
   return { name, type, size: Buffer.byteLength(content), async text() { return content; } };
 }
+
+
+test("PDF extraction reads pages in order and stops after twelve pages", async () => {
+  const html = await readFile(resolve(root, "deployments/staging-preview/index.html"), "utf8");
+  const bytes = new Uint8Array([37, 80, 68, 70]);
+  const pagesRead = [];
+  const pdfjs = {
+    GlobalWorkerOptions: {},
+    getDocument({ data }) {
+      assert.equal(data, bytes.buffer);
+      return {
+        promise: Promise.resolve({
+          numPages: 15,
+          async getPage(pageNumber) {
+            pagesRead.push(pageNumber);
+            return {
+              async getTextContent() {
+                return { items: [{ str: `Page ${pageNumber}` }, { str: "content" }] };
+              },
+            };
+          },
+        }),
+      };
+    },
+  };
+  const file = { async arrayBuffer() { return bytes.buffer; } };
+  const extract = makeUiFunction(html, "extractPdfText", [], [], true);
+
+  const result = await extract(file, async () => pdfjs);
+
+  assert.deepEqual(pagesRead, Array.from({ length: 12 }, (_, index) => index + 1));
+  assert.equal(pdfjs.GlobalWorkerOptions.workerSrc, "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.10.38/pdf.worker.min.mjs");
+  assert.equal(result, Array.from({ length: 12 }, (_, index) => `Page ${index + 1} content`).join("\n") + "\n");
+});
+
+test("PDF extraction caps output at 12,000 characters", async () => {
+  const html = await readFile(resolve(root, "deployments/staging-preview/index.html"), "utf8");
+  const pagesRead = [];
+  const pdfjs = {
+    GlobalWorkerOptions: {},
+    getDocument() {
+      return {
+        promise: Promise.resolve({
+          numPages: 3,
+          async getPage(pageNumber) {
+            pagesRead.push(pageNumber);
+            return { async getTextContent() { return { items: [{ str: "x".repeat(12500) }] }; } };
+          },
+        }),
+      };
+    },
+  };
+  const file = { async arrayBuffer() { return new ArrayBuffer(0); } };
+  const extract = makeUiFunction(html, "extractPdfText", [], [], true);
+
+  const result = await extract(file, async () => pdfjs);
+
+  assert.equal(result.length, 12000);
+  assert.deepEqual(pagesRead, [1], "extraction should stop reading pages after reaching the text cap");
+});
+
+test("PDF attachment preparation stores extracted text and remains atomic on parser failure", async () => {
+  const html = await readFile(resolve(root, "deployments/staging-preview/index.html"), "utf8");
+  const pdf = { name: "research.pdf", type: "application/pdf", size: 1024, async arrayBuffer() { return new ArrayBuffer(0); } };
+  const state = { attachments: [] };
+  let renders = 0;
+  const prepare = makeUiFunction(html, "prepareFiles", ["S", "t", "extractPdfText", "renderAttachmentList"], [
+    state, key => key, async file => file === pdf ? "Extracted PDF evidence" : "", () => { renders++; },
+  ], true);
+
+  await prepare([pdf]);
+
+  assert.equal(state.attachments.length, 1);
+  assert.equal(state.attachments[0].extracted_text, "Extracted PDF evidence");
+  assert.equal(renders, 1);
+
+  const failedState = { attachments: [] };
+  let failedRenders = 0;
+  const prepareFailed = makeUiFunction(html, "prepareFiles", ["S", "t", "extractPdfText", "renderAttachmentList"], [
+    failedState, key => key, async () => { throw new Error("PDF parser failed"); }, () => { failedRenders++; },
+  ], true);
+  await assert.rejects(prepareFailed([pdf]), /PDF parser failed/);
+  assert.equal(failedState.attachments.length, 0, "a parser failure must not leave a partial attachment");
+  assert.equal(failedRenders, 0, "a failed PDF batch must not rerender the attachment list");
+});
 
 test("attachment preparation is atomic when one selected file is invalid", async () => {
   const html = await readFile(resolve(root, "deployments/staging-preview/index.html"), "utf8");
