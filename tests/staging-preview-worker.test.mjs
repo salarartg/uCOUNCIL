@@ -486,8 +486,8 @@ test("settings range sliders keep visible x/10 labels synchronized with input", 
       return [first, second];
     },
   };
-  const bind = makeUiFunction(html, "bindRangeValueLabels", ["container"], [container]);
-  bind();
+  const bind = makeUiFunction(html, "bindRangeValueLabels", [], []);
+  bind(container);
   assert.equal(first.labelValue.textContent, "5/10");
   assert.equal(second.labelValue.textContent, "7/10");
 
