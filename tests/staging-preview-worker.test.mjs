@@ -1269,3 +1269,16 @@ test("Staging Google OAuth is guarded by the Staging origin and preserves existi
   assert.ok(html.includes("sb.auth.signInWithPassword"));
   assert.ok(html.includes("sb.auth.signInAnonymously"));
 });
+
+
+test("Staging guest can link Google identity to the same user and refresh its session", async () => {
+  const html = await readFile(resolve(root, "deployments/staging-preview/index.html"), "utf8");
+  assert.ok(html.includes('id="linkGoogleBtn"'));
+  assert.ok(html.includes("IS_STAGING_BUILD&&S.user?.is_anonymous"));
+  assert.ok(html.includes('sb.auth.linkIdentity({provider:"google",options:{redirectTo:window.location.origin}})'));
+  assert.ok(html.includes("await sb.auth.getUserIdentities()"));
+  assert.ok(html.includes("await sb.auth.refreshSession()"));
+  assert.ok(html.includes("data.user.id!==expectedUserId"));
+  assert.ok(html.includes("S.user=data.user"));
+  assert.ok(html.includes('sessionStorage.removeItem("council-google-link-user-id")'));
+});
