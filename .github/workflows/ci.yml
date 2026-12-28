@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, sal-3-google-oauth]
   pull_request:
     branches: [main, sal-2-staging-bootstrap-fix]
   workflow_dispatch:
