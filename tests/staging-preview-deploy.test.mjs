@@ -27,6 +27,9 @@ test("builds runtime HTML and derives the exact inline module CSP hash", () => {
   assert.equal((html.match(/https:\/\/vbtdyttdydqhumcolcqn\.supabase\.co/g) || []).length, 2);
   assert.equal((html.match(/sb_publishable_A{32}/g) || []).length, 1);
   assert.ok(html.includes(runtime.workerUrl));
+  assert.ok(html.includes('IS_STAGING_BUILD=SUPABASE_URL==="https://vbtdyttdydqhumcolcqn.supabase.co"&&location.hostname.endsWith(".council-app-4c5.pages.dev")'));
+  assert.ok(html.includes('googleButton.style.display=IS_STAGING_BUILD?"flex":"none"'));
+
   assert.doesNotMatch(html, /__STAGING_[A-Z0-9_]+__/);
   assert.doesNotMatch(headers, /__STAGING_[A-Z0-9_]+__/);
   assert.ok(headers.includes("'" + actualHash + "'"));
