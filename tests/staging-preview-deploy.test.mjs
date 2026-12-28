@@ -167,3 +167,12 @@ test("refuses to continue if the Pages project production branch is not main", a
   }), /production branch main/);
   assert.equal(requests, 1, "No asset or deployment API call may follow a failed project preflight");
 });
+
+test("Preview artifact keeps guest-to-Google linking Staging-only", () => {
+  const artifact = buildPreviewArtifacts({ htmlTemplate, headersTemplate, ...runtime });
+  const html = artifact.html.toString("utf8");
+  assert.ok(html.includes('IS_STAGING_BUILD=SUPABASE_URL==="https://vbtdyttdydqhumcolcqn.supabase.co"&&location.hostname.endsWith(".council-app-4c5.pages.dev")'));
+  assert.ok(html.includes("IS_STAGING_BUILD&&S.user?.is_anonymous"));
+  assert.ok(html.includes('id="linkGoogleBtn"'));
+  assert.ok(html.includes('sb.auth.linkIdentity({provider:"google",options:{redirectTo:window.location.origin}})'));
+});
