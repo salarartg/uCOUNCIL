@@ -4,6 +4,7 @@ import { readFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { execFileSync } from "node:child_process";
+import { runInNewContext } from "node:vm";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const workerSource = await readFile(resolve(root, "deployments/staging-preview/worker.js"), "utf8");
@@ -1283,4 +1284,41 @@ test("Staging guest can link Google identity to the same user and refresh its se
   assert.ok(html.includes("data.user.id!==expectedUserId"));
   assert.ok(html.includes("S.user=data.user"));
   assert.ok(html.includes('sessionStorage.removeItem("council-google-link-user-id")'));
+});
+
+
+test("Staging Supabase browser client uses PKCE and preserves session callback settings", async () => {
+  const html = await readFile(resolve(root, "deployments/staging-preview/index.html"), "utf8");
+  const configMatch = html.match(/const sb=createClient\\(SUPABASE_URL,SUPABASE_KEY,(\\{auth:\\{[\\s\\S]*?\\}\\})\\);/);
+  assert.ok(configMatch, "The Staging Supabase client configuration must be discoverable");
+  const config = runInNewContext("(" + configMatch[1] + ")");
+  assert.deepEqual(config.auth, {
+    persistSession: true,
+    autoRefreshToken: true,
+    detectSessionInUrl: true,
+    flowType: "pkce",
+  });
+  assert.ok(html.includes("await sb.auth.getSession()"), "Initial bootstrap must await the session after PKCE callback processing");
+});
+
+test("Staging Auth listener is synchronous, bootstrap is deduplicated, and existing sign-in methods remain", async () => {
+  const html = await readFile(resolve(root, "deployments/staging-preview/index.html"), "utf8");
+  const listenerIndex = html.indexOf("sb.auth.onAuthStateChange((event,session)=>");
+  const initialSessionIndex = html.indexOf("const initial=await sb.auth.getSession()");
+  assert.ok(listenerIndex >= 0 && initialSessionIndex > listenerIndex, "Register the synchronous Auth listener before reading the initial session");
+  assert.ok(!html.includes("onAuthStateChange(async"), "Do not await application Supabase work from inside the Auth event callback");
+  assert.ok(html.includes("let authBootstrapReady=false,authBootPromise=null;"));
+  assert.ok(html.includes("function bootFromAuthState()"));
+  assert.ok(html.includes("if(authBootstrapReady&&root.querySelector(\".auth\"))Promise.resolve().then(()=>bootFromAuthState())"));
+  assert.ok(html.includes("await bootFromAuthState()"));
+  for (const method of [
+    "sb.auth.signInWithPassword",
+    "sb.auth.signUp",
+    "sb.auth.signInAnonymously",
+    "sb.auth.signInWithOAuth",
+    "sb.auth.linkIdentity",
+    "sb.auth.getUserIdentities",
+    "sb.auth.refreshSession",
+  ]) assert.ok(html.includes(method), "Expected existing authentication method to remain: " + method);
+  assert.ok(html.includes('data.user.id!==expectedUserId'), "Guest identity linking must continue to assert that the same user ID is retained");
 });
