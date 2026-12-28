@@ -15,7 +15,7 @@ const PREVIEW_ALIAS = "https://staging.council-app-4c5.pages.dev";
 const SUPABASE_HOST = "vbtdyttdydqhumcolcqn.supabase.co";
 const WORKER_HOST = "council-inference-preview.salarartg.workers.dev";
 const HASH_MARKER = "'__STAGING_INLINE_MODULE_HASH__'";
-const SOURCE_HASH = "sha256-xQJEJQn3zzPOvkGLRMBsN207DCWNbuDW4hPGHaohxtw=";
+const SOURCE_HASH = "sha256-BMmCzYofv55c2s9pg5NnLrsMAG9ewKcMvhArliD/W9k=";
 
 function occurrences(text, value) { return text.split(value).length - 1; }
 
