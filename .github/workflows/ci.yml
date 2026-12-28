@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
-    branches: [main, sal-2-staging-bootstrap-fix]
+    branches: [main, sal-2-staging-bootstrap-fix, sal-3-staging-ui-a11y]
   workflow_dispatch:
 
 permissions:
@@ -37,6 +37,12 @@ jobs:
 
       - name: Staging Preview Worker syntax check
         run: node --check deployments/staging-preview/worker.js
+
+      - name: Staging Preview CSP header policy tests
+        run: npm run test:staging-headers
+
+      - name: Staging Preview deployment plan tests
+        run: npm run test:staging-deploy
 
       - name: Staging Preview synthetic regression tests
         run: npm run test:staging-preview

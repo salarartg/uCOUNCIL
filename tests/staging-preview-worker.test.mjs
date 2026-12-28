@@ -458,10 +458,155 @@ test("Staging UI dialogs and icon-only controls expose accessible semantics", as
   assert.ok(html.includes('e.shiftKey&&'));
   assert.ok(html.includes('aria-controls="sidebar"'));
   assert.ok(html.includes('aria-expanded="false"'));
+  assert.ok(html.includes('document.addEventListener("keydown",handleMobileMenuKeydown)'));
+  assert.ok(html.includes('button.setAttribute("aria-pressed",String(!!S.prefs.think_harder))'));
   assert.ok(html.includes('data-rename=') && html.includes('data-delete=') && html.includes('aria-label='));
   assert.ok(html.includes('aria-label="\'+t("openMenu")+\'"'));
 });
 
+
+test("settings range sliders keep visible x/10 labels synchronized with input", async () => {
+  const html = await readFile(resolve(root, "deployments/staging-preview/index.html"), "utf8");
+  const makeRange = initial => {
+    const labelValue = { textContent: "stale" };
+    const listeners = {};
+    const label = { querySelector(selector) { return selector === "b" ? labelValue : null; } };
+    return {
+      value: String(initial),
+      listeners,
+      labelValue,
+      closest(selector) { return selector === "label" ? label : null; },
+      addEventListener(type, callback) { listeners[type] = callback; },
+    };
+  };
+  const first = makeRange(5), second = makeRange(7);
+  const container = {
+    querySelectorAll(selector) {
+      assert.equal(selector, 'input[type="range"]');
+      return [first, second];
+    },
+  };
+  const bind = makeUiFunction(html, "bindRangeValueLabels", [], []);
+  bind(container);
+  assert.equal(first.labelValue.textContent, "5/10");
+  assert.equal(second.labelValue.textContent, "7/10");
+
+  first.value = "6";
+  first.listeners.input();
+  second.value = "4";
+  second.listeners.input();
+  assert.equal(first.labelValue.textContent, "6/10");
+  assert.equal(second.labelValue.textContent, "4/10");
+});
+
+test("openSettings wires range-label synchronization to the Settings modal", async () => {
+  const html = await readFile(resolve(root, "deployments/staging-preview/index.html"), "utf8");
+  const settings = extractDeclaredFunction(html, "openSettings");
+  const workspace = extractDeclaredFunction(html, "createWorkspaceModal", true);
+
+  assert.match(
+    settings,
+    /root\.append\(modal\);\s*bindRangeValueLabels\(modal\);/,
+    "the Settings modal must bind every range slider after it is mounted",
+  );
+  assert.doesNotMatch(
+    workspace,
+    /bindRangeValueLabels\(modal\)/,
+    "the Workspace creation modal has no range sliders and must not be the binding target",
+  );
+});
+
+test("specialist tuning sliders have distinct member-and-policy accessible names", async () => {
+  const html = await readFile(resolve(root, "deployments/staging-preview/index.html"), "utf8");
+  const escapeHtml = value => String(value ?? "").replace(/[&<>"']/g, char => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+  })[char]);
+  const render = makeUiFunction(html, "specialistPolicySliderMarkup", ["esc"], [escapeHtml]);
+  const neuroscience = render("neuroscience", "Neuroscience", "thinking_depth", "Analysis depth", 5);
+  const aesthetics = render("art-aesthetics", "Art & Aesthetics", "thinking_depth", "Analysis depth", 5);
+  assert.match(neuroscience, /aria-label="Neuroscience — Analysis depth"/);
+  assert.match(aesthetics, /aria-label="Art &amp; Aesthetics — Analysis depth"/);
+  assert.notEqual(
+    neuroscience.match(/aria-label="([^"]+)"/)?.[1],
+    aesthetics.match(/aria-label="([^"]+)"/)?.[1],
+    "the same tuning policy must remain distinguishable across specialists",
+  );
+  assert.match(neuroscience, /data-member="neuroscience"/);
+  assert.match(neuroscience, /data-policy="thinking_depth"/);
+  const escaped = render('specialist"qa', "Specialist QA", "weight", "Influence", 7);
+  assert.match(escaped, /data-member="specialist&quot;qa"/);
+});
+
+test("mobile navigation closes on Escape and restores focus", async () => {
+  const html = await readFile(resolve(root, "deployments/staging-preview/index.html"), "utf8");
+  const makeElement = () => {
+    const names = new Set();
+    const attributes = new Map();
+    return {
+      classList: {
+        contains(name) { return names.has(name); },
+        toggle(name, force) { if (force) names.add(name); else names.delete(name); },
+      },
+      attributes,
+      setAttribute(name, value) { attributes.set(name, value); },
+      focus(options) { this.focused = true; this.focusOptions = options; },
+      names,
+    };
+  };
+  const sidebar = makeElement(), backdrop = makeElement(), menu = makeElement();
+  const elements = { "#sidebar": sidebar, "#backdrop": backdrop, "#menuBtn": menu };
+  const select = selector => elements[selector] || null;
+  const translate = key => ({ openMenu: "Open navigation menu", closeMenu: "Close navigation menu" })[key] || key;
+  const setOpen = makeUiFunction(html, "setMobileMenuOpen", ["$", "t"], [select, translate]);
+  const onKeydown = makeUiFunction(html, "handleMobileMenuKeydown", ["$", "setMobileMenuOpen"], [select, setOpen]);
+
+  setOpen(true, false);
+  assert.equal(sidebar.classList.contains("open"), true);
+  assert.equal(backdrop.classList.contains("show"), true);
+  assert.equal(menu.attributes.get("aria-expanded"), "true");
+  assert.equal(menu.attributes.get("aria-label"), "Close navigation menu");
+
+  onKeydown({ key: "Escape", defaultPrevented: true });
+  assert.equal(sidebar.classList.contains("open"), true, "an Escape already handled by a dialog must not close the menu");
+  onKeydown({ key: "Tab", defaultPrevented: false });
+  assert.equal(sidebar.classList.contains("open"), true, "unrelated keys must not close the menu");
+
+  onKeydown({ key: "Escape", defaultPrevented: false });
+  assert.equal(sidebar.classList.contains("open"), false);
+  assert.equal(backdrop.classList.contains("show"), false);
+  assert.equal(menu.attributes.get("aria-expanded"), "false");
+  assert.equal(menu.attributes.get("aria-label"), "Open navigation menu");
+  assert.equal(menu.focused, true, "focus returns to the navigation toggle");
+  assert.deepEqual(menu.focusOptions, { preventScroll: true });
+});
+
+test("ThinkHarder toggle keeps aria-pressed synchronized with its visual state", async () => {
+  const html = await readFile(resolve(root, "deployments/staging-preview/index.html"), "utf8");
+  const classes = new Set(), attributes = new Map(), writes = [];
+  const button = {
+    classList: { toggle(name, force) { if (force) classes.add(name); else classes.delete(name); } },
+    setAttribute(name, value) { attributes.set(name, value); },
+  };
+  const state = { busy: false, workspace: { id: "qa-workspace" }, prefs: { think_harder: false } };
+  const storage = { setItem(key, value) { writes.push([key, value]); } };
+  const select = selector => selector === "#thinkHarderBtn" ? button : null;
+  const toggle = makeUiFunction(html, "toggleThinkHarder", ["S", "localStorage", "$"], [state, storage, select]);
+
+  toggle();
+  assert.equal(state.prefs.think_harder, true);
+  assert.equal(classes.has("active"), true);
+  assert.equal(attributes.get("aria-pressed"), "true");
+
+  toggle();
+  assert.equal(state.prefs.think_harder, false);
+  assert.equal(classes.has("active"), false);
+  assert.equal(attributes.get("aria-pressed"), "false");
+
+  state.busy = true;
+  toggle();
+  assert.equal(state.prefs.think_harder, false, "ThinkHarder cannot change while a turn is active");
+  assert.equal(writes.length, 2);
+});
 
 function extractDeclaredFunction(source, name, isAsync = false) {
   const marker = (isAsync ? "async " : "") + "function " + name + "(";
@@ -492,6 +637,91 @@ function makeUiFunction(source, name, params, dependencies, isAsync = false) {
 function textFile(name, content, type = "text/plain") {
   return { name, type, size: Buffer.byteLength(content), async text() { return content; } };
 }
+
+
+test("PDF extraction reads pages in order and stops after twelve pages", async () => {
+  const html = await readFile(resolve(root, "deployments/staging-preview/index.html"), "utf8");
+  const bytes = new Uint8Array([37, 80, 68, 70]);
+  const pagesRead = [];
+  const pdfjs = {
+    GlobalWorkerOptions: {},
+    getDocument({ data }) {
+      assert.equal(data, bytes.buffer);
+      return {
+        promise: Promise.resolve({
+          numPages: 15,
+          async getPage(pageNumber) {
+            pagesRead.push(pageNumber);
+            return {
+              async getTextContent() {
+                return { items: [{ str: `Page ${pageNumber}` }, { str: "content" }] };
+              },
+            };
+          },
+        }),
+      };
+    },
+  };
+  const file = { async arrayBuffer() { return bytes.buffer; } };
+  const extract = makeUiFunction(html, "extractPdfText", [], [], true);
+
+  const result = await extract(file, async () => pdfjs);
+
+  assert.deepEqual(pagesRead, Array.from({ length: 12 }, (_, index) => index + 1));
+  assert.equal(pdfjs.GlobalWorkerOptions.workerSrc, "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.10.38/pdf.worker.min.mjs");
+  assert.equal(result, Array.from({ length: 12 }, (_, index) => `Page ${index + 1} content`).join("\n") + "\n");
+});
+
+test("PDF extraction caps output at 12,000 characters", async () => {
+  const html = await readFile(resolve(root, "deployments/staging-preview/index.html"), "utf8");
+  const pagesRead = [];
+  const pdfjs = {
+    GlobalWorkerOptions: {},
+    getDocument() {
+      return {
+        promise: Promise.resolve({
+          numPages: 3,
+          async getPage(pageNumber) {
+            pagesRead.push(pageNumber);
+            return { async getTextContent() { return { items: [{ str: "x".repeat(12500) }] }; } };
+          },
+        }),
+      };
+    },
+  };
+  const file = { async arrayBuffer() { return new ArrayBuffer(0); } };
+  const extract = makeUiFunction(html, "extractPdfText", [], [], true);
+
+  const result = await extract(file, async () => pdfjs);
+
+  assert.equal(result.length, 12000);
+  assert.deepEqual(pagesRead, [1], "extraction should stop reading pages after reaching the text cap");
+});
+
+test("PDF attachment preparation stores extracted text and remains atomic on parser failure", async () => {
+  const html = await readFile(resolve(root, "deployments/staging-preview/index.html"), "utf8");
+  const pdf = { name: "research.pdf", type: "application/pdf", size: 1024, async arrayBuffer() { return new ArrayBuffer(0); } };
+  const state = { attachments: [] };
+  let renders = 0;
+  const prepare = makeUiFunction(html, "prepareFiles", ["S", "t", "extractPdfText", "renderAttachmentList"], [
+    state, key => key, async file => file === pdf ? "Extracted PDF evidence" : "", () => { renders++; },
+  ], true);
+
+  await prepare([pdf]);
+
+  assert.equal(state.attachments.length, 1);
+  assert.equal(state.attachments[0].extracted_text, "Extracted PDF evidence");
+  assert.equal(renders, 1);
+
+  const failedState = { attachments: [] };
+  let failedRenders = 0;
+  const prepareFailed = makeUiFunction(html, "prepareFiles", ["S", "t", "extractPdfText", "renderAttachmentList"], [
+    failedState, key => key, async () => { throw new Error("PDF parser failed"); }, () => { failedRenders++; },
+  ], true);
+  await assert.rejects(prepareFailed([pdf]), /PDF parser failed/);
+  assert.equal(failedState.attachments.length, 0, "a parser failure must not leave a partial attachment");
+  assert.equal(failedRenders, 0, "a failed PDF batch must not rerender the attachment list");
+});
 
 test("attachment preparation is atomic when one selected file is invalid", async () => {
   const html = await readFile(resolve(root, "deployments/staging-preview/index.html"), "utf8");
@@ -539,6 +769,54 @@ test("attachment preparation accepts a valid batch up to the aggregate text limi
   assert.equal(state.attachments.length, 4);
   assert.equal(state.attachments.reduce((sum, item) => sum + item.extracted_text.length, 0), 40000);
   assert.equal(renders, 1);
+});
+
+test("attachment preparation accepts a file at the exact 5 MB size limit", async () => {
+  const html = await readFile(resolve(root, "deployments/staging-preview/index.html"), "utf8");
+  const state = { attachments: [] };
+  let renders = 0;
+  const prepare = makeUiFunction(html, "prepareFiles", ["S", "t", "extractPdfText", "renderAttachmentList"], [
+    state, key => key, async () => "", () => { renders++; },
+  ], true);
+  const file = { name: "max-size.txt", type: "text/plain", size: 5 * 1024 * 1024, async text() { return "ok"; } };
+  await prepare([file]);
+  assert.equal(state.attachments.length, 1);
+  assert.equal(state.attachments[0].size, 5 * 1024 * 1024);
+  assert.equal(state.attachments[0].extracted_text, "ok");
+  assert.equal(renders, 1);
+});
+
+test("attachment preparation rejects files larger than 5 MB atomically", async () => {
+  const html = await readFile(resolve(root, "deployments/staging-preview/index.html"), "utf8");
+  const existing = { name: "existing.txt", mime_type: "text/plain", size: 4, extracted_text: "keep" };
+  const state = { attachments: [existing] };
+  let renders = 0;
+  const prepare = makeUiFunction(html, "prepareFiles", ["S", "t", "extractPdfText", "renderAttachmentList"], [
+    state, key => key, async () => "", () => { renders++; },
+  ], true);
+  const oversized = { name: "too-large.txt", type: "text/plain", size: 5 * 1024 * 1024 + 1, async text() { return "must not be read"; } };
+  await assert.rejects(prepare([textFile("valid.txt", "valid"), oversized]), /fileTooLarge/);
+  assert.equal(state.attachments.length, 1);
+  assert.equal(state.attachments[0], existing);
+  assert.equal(renders, 0, "a rejected batch must not partially render");
+});
+
+test("attachment preparation rejects a batch that would exceed four files", async () => {
+  const html = await readFile(resolve(root, "deployments/staging-preview/index.html"), "utf8");
+  const existing = [
+    { name: "one.txt", mime_type: "text/plain", size: 1, extracted_text: "1" },
+    { name: "two.txt", mime_type: "text/plain", size: 1, extracted_text: "2" },
+    { name: "three.txt", mime_type: "text/plain", size: 1, extracted_text: "3" },
+  ];
+  const state = { attachments: existing };
+  let renders = 0;
+  const prepare = makeUiFunction(html, "prepareFiles", ["S", "t", "extractPdfText", "renderAttachmentList"], [
+    state, key => key, async () => "", () => { renders++; },
+  ], true);
+  await assert.rejects(prepare([textFile("four.txt", "4"), textFile("five.txt", "5")]), /maxAttachments/);
+  assert.equal(state.attachments.length, 3);
+  assert.deepEqual(state.attachments, existing);
+  assert.equal(renders, 0);
 });
 
 test("attachment chip removal updates in-memory state and rerenders", async () => {
