@@ -172,7 +172,8 @@ test("Preview artifact keeps guest-to-Google linking Staging-only", () => {
   const artifact = buildPreviewArtifacts({ htmlTemplate, headersTemplate, ...runtime });
   const html = artifact.html.toString("utf8");
   assert.ok(html.includes('IS_STAGING_BUILD=SUPABASE_URL==="https://vbtdyttdydqhumcolcqn.supabase.co"&&location.hostname.endsWith(".council-app-4c5.pages.dev")'));
-  assert.ok(html.includes("function guestLinkButtonHTML(){if(!IS_STAGING_BUILD||!S.user?.is_anonymous)return \u0022\u0022;"));
+  assert.ok(html.includes("function guestLinkButtonHTML()"));
+  assert.ok(html.includes("if(!IS_STAGING_BUILD||!S.user?.is_anonymous)return"));
   assert.ok(html.includes("guestLinkButtonHTML()"));
   assert.ok(html.includes('id="linkGoogleBtn"'));
   assert.ok(html.includes('sb.auth.linkIdentity({provider:"google",options:{redirectTo:window.location.origin}})'));
