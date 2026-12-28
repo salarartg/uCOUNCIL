@@ -2,9 +2,9 @@ name: CI
 
 on:
   push:
-    branches: [main, sal-3-google-oauth]
+    branches: [main, sal-3-google-oauth, sal-3-auth-pkce]
   pull_request:
-    branches: [main, sal-2-staging-bootstrap-fix, sal-3-staging-ui-a11y]
+    branches: [main, sal-2-staging-bootstrap-fix, sal-3-staging-ui-a11y, sal-3-google-oauth, sal-3-auth-pkce]
   workflow_dispatch:
 
 permissions:
