@@ -1292,7 +1292,7 @@ test("Staging Supabase browser client uses PKCE and preserves session callback s
   const configMatch = html.match(/const sb=createClient\(SUPABASE_URL,SUPABASE_KEY,(\{auth:\{[\s\S]*?\}\})\);/);
   assert.ok(configMatch, "The Staging Supabase client configuration must be discoverable");
   const config = runInNewContext("(" + configMatch[1] + ")");
-  assert.deepEqual(config.auth, {
+  assert.deepEqual(JSON.parse(JSON.stringify(config.auth)), {
     persistSession: true,
     autoRefreshToken: true,
     detectSessionInUrl: true,
