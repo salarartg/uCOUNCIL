@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const stagingDir = resolve(root, "deployments/staging-preview");
 const DEPLOYED_INLINE_MODULE_HASH_MARKER = "__STAGING_INLINE_MODULE_HASH__";
-const SOURCE_INLINE_MODULE_HASH = "sha256-xQJEJQn3zzPOvkGLRMBsN207DCWNbuDW4hPGHaohxtw=";
+const SOURCE_INLINE_MODULE_HASH = "sha256-BMmCzYofv55c2s9pg5NnLrsMAG9ewKcMvhArliD/W9k=";
 
 const [headersSource, htmlSource] = await Promise.all([
   readFile(resolve(stagingDir, "_headers"), "utf8"),
