@@ -27,6 +27,9 @@ test("builds runtime HTML and derives the exact inline module CSP hash", () => {
   assert.equal((html.match(/https:\/\/vbtdyttdydqhumcolcqn\.supabase\.co/g) || []).length, 2);
   assert.equal((html.match(/sb_publishable_A{32}/g) || []).length, 1);
   assert.ok(html.includes(runtime.workerUrl));
+  assert.ok(html.includes('IS_STAGING_BUILD=SUPABASE_URL==="https://vbtdyttdydqhumcolcqn.supabase.co"&&location.hostname.endsWith(".council-app-4c5.pages.dev")'));
+  assert.ok(html.includes('googleButton.style.display=IS_STAGING_BUILD?"flex":"none"'));
+
   assert.doesNotMatch(html, /__STAGING_[A-Z0-9_]+__/);
   assert.doesNotMatch(headers, /__STAGING_[A-Z0-9_]+__/);
   assert.ok(headers.includes("'" + actualHash + "'"));
@@ -163,4 +166,15 @@ test("refuses to continue if the Pages project production branch is not main", a
     },
   }), /production branch main/);
   assert.equal(requests, 1, "No asset or deployment API call may follow a failed project preflight");
+});
+
+test("Preview artifact keeps guest-to-Google linking Staging-only", () => {
+  const artifact = buildPreviewArtifacts({ htmlTemplate, headersTemplate, ...runtime });
+  const html = artifact.html.toString("utf8");
+  assert.ok(html.includes('IS_STAGING_BUILD=SUPABASE_URL==="https://vbtdyttdydqhumcolcqn.supabase.co"&&location.hostname.endsWith(".council-app-4c5.pages.dev")'));
+  assert.ok(html.includes("function guestLinkButtonHTML()"));
+  assert.ok(html.includes("if(!IS_STAGING_BUILD||!S.user?.is_anonymous)return"));
+  assert.ok(html.includes("guestLinkButtonHTML()"));
+  assert.ok(html.includes('id="linkGoogleBtn"'));
+  assert.ok(html.includes('sb.auth.linkIdentity({provider:"google",options:{redirectTo:window.location.origin}})'));
 });
