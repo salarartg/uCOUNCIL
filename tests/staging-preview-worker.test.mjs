@@ -1289,7 +1289,7 @@ test("Staging guest can link Google identity to the same user and refresh its se
 
 test("Staging Supabase browser client uses PKCE and preserves session callback settings", async () => {
   const html = await readFile(resolve(root, "deployments/staging-preview/index.html"), "utf8");
-  const configMatch = html.match(/const sb=createClient\\(SUPABASE_URL,SUPABASE_KEY,(\\{auth:\\{[\\s\\S]*?\\}\\})\\);/);
+  const configMatch = html.match(/const sb=createClient\(SUPABASE_URL,SUPABASE_KEY,(\{auth:\{[\s\S]*?\}\})\);/);
   assert.ok(configMatch, "The Staging Supabase client configuration must be discoverable");
   const config = runInNewContext("(" + configMatch[1] + ")");
   assert.deepEqual(config.auth, {
