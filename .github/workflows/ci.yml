@@ -4,7 +4,7 @@ on:
   push:
     branches: [main, sal-3-google-oauth]
   pull_request:
-    branches: [main, sal-2-staging-bootstrap-fix]
+    branches: [main, sal-2-staging-bootstrap-fix, sal-3-staging-ui-a11y]
   workflow_dispatch:
 
 permissions:
